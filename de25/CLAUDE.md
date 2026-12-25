@@ -267,7 +267,8 @@ its PLL's reference), and the key debouncer (a sample every 100,002 cycles, `btn
   `clk50` (the core's `CLK_50M`, and the reference of `pll_audio`, `pll_up` and the core's `pll`). Its enable,
   `fab_clk_en & ~ninit_done`, is set by the HPS's first store to `FABRIC_CTRL.RELEASE` and cleared only by
   `ninit_done`, asynchronously. Its resets, one per domain, come from `ninit_done | h2f_reset | ~RELEASE`.
-  `SHELL_STAT.released` rises only once the window's domain is out of reset, so an access that follows it is served.
+  `SHELL_STAT.released` rises only once the window's domain is out of reset and the core's start-up hold has ended
+  (40 ms), so an access that follows it is served and a mount does not fall into `RESET`.
   While not released, every LW address outside the shell page reads `0xDEADBEEF`.
 - **A warm reboot HOLDS the core in reset.** `h2f_reset` clears RELEASE and resets the shell and ALL of stage 2 with
   stage 2's clocks still running (they open once): the core, the shared text and the scan-out block sit in reset,
@@ -438,7 +439,7 @@ its PLL's reference), and the key debouncer (a sample every 100,002 cycles, `btn
   compile 2); ram1 is the core's `DDRAM_*` on `DDRAM_CLK`, ram2 `ddr_svc` on `clk_audio` (the framebuffer palette; ALSA
   is not built: the DE10's rides the HPS SPI master this HPS subsystem does not export), vbuf `ascal`. `DDR_CTRL.RUN`
   and `SHELL_STAT.ddr_idle` cross between `clk_br` and `clk_ddr` through `lw_cdc` cells. `SHELL_STAT.ddr_idle` reads 1
-  while stage 2 is held (not released: RUN 0, the master in reset), follows `ddr_axi4`'s idle, and also reads 1 when RUN
+  before `released` (a host sets RUN only after it), follows `ddr_axi4`'s idle, and also reads 1 when RUN
   has been 0 for 64 `clk_br` cycles and the master has never been out of reset with RUN since the configuration
   (`ddr_ran_lwx`, cleared by `ninit_done` alone): it issued nothing, and a later lock lets it start only at RUN. Its client clocks (`DDRAM_CLK`, `clk_audio`) must stay at or below 160 MHz: its Gray buses' 5 ns
   skew groups. `de25_lw.sdc` binds each bus whose two ends are in the netlist; a bus a build sweeps (a pointer that

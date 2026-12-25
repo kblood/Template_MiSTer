@@ -384,7 +384,7 @@ and V16 at the top of the trim window, and the manifest records it. Before relea
   never hang on an access. Before the release, every address outside the shell's page reads `0xDEADBEEF`.
 - **Stage 2, everything else**, sees no clock tick until Main stores 1 to `FABRIC_CTRL.RELEASE`. So no register in
   the core, the shared `sys/` text or the video path changes before then, and none depends on its power-up state.
-  `SHELL_STAT.released` rises once stage 2 is out of reset.
+  `SHELL_STAT.released` rises once stage 2 is out of reset and the core's 40 ms start-up hold has ended.
 - **The exception:** `pll_ddr` and the DDR port run from user mode, because the boot firmware's bridge handshake needs
   the port's clock (a reading of the boot firmware, UNMEASURED). The DDR master behind the port stays in reset until
   the release.
