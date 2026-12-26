@@ -71,6 +71,7 @@ too (the directory then reads `0xDEADBEEF` and a store is answered and dropped);
 | `de25/tools/sta-verdict.sh` | build.sh's verdict on the timing report: met or not (exit 3), clocks without a constraint, constraints not applied |
 | `de25/tools/port-check.py` | a core's port against silent mistakes; (d) to (g) are below (Build): (a) a DE10 `SDC_FILE` or macro left out without a `de25/sdc_disposition` or `de25/macro_disposition` line (the DE10 project is `de25/de10_revision`'s), (b) an emu port list copied instead of included, (c) a PLL location assignment naming nothing, or a placed PLL without one; `--pre` before the compile, `--post` after it (also each core SDC's `get_clocks` patterns against the STA's clocks) |
 | `de25/tools/fwdref16788.allow` | the Warnings 16788 a build may carry (`FILE SIGNAL`, two entries); the reports step fails on any other |
+| `de25/tools/addrreg.py`, `de25/tools/addrreg20223.allow` | the core's block RAMs that took in their read pointer (Warning 20223), HELD or loaded every clock; a list, never a stop. The allow file has the ones looked at (`FILE RAM`) |
 | `de25/manifest.example.json` | the manifest fixture: manifest.py's output on the baseline's own reports |
 | `tb/de25/manifest.sh` | the fixture reproduced from the baseline's outputs, the schema check and its negatives |
 | `tb/de25/powerup.sh` | `powerup.py`'s stop on `pll.sv`'s `por`: each form that names it, and the near misses; a missing report (a stop, no DST left) or none named |
@@ -187,7 +188,8 @@ Timing not met: the build carries on and exits 3 at the end, from every `--from`
 reports step runs only for this compile's image (the sof no older than the fit report, the fit report no older than
 the synthesis report; `stage1.txt` is removed at the compile's start), and each report's first line is its sof's
 sha256. It writes `<rev>.fwdref.txt` (Warnings 16746, 16749, 16788: use before declaration; a 16788 not in
-`de25/tools/fwdref16788.allow` fails), `<rev>.powerup.txt` (no synthesis or flow report is a failure),
+`de25/tools/fwdref16788.allow` fails), `<rev>.addrreg.txt` (Warning 20223, a list),
+`<rev>.powerup.txt` (no synthesis or flow report is a failure),
 `<rev>.clocks.txt` (placed clock gates not the sources' count is a failure), `<rev>.lint.txt` (lint-a5.sh post-fit;
 a failure stops the build), `port-check.py --post` (likewise), and `<rev>.stage1.txt` (`de25/tools/stage1.py`):
 whether stage 1 (`clk_br`) meets 10 ns whatever the board's BF23 (its clock is the Clocks table's base clock on
