@@ -1447,6 +1447,8 @@ initial begin
 	wr(GPO, IOVIEW | OC_RUN);
 	oc_wait(OC_ARMED, 2000, k);
 	expect1("OCRAM: a run for the warm reboot, ARMED", k[0], 1'b1);
+	// not while a response is owed: the master would wait for it and raise no VALID
+	while (dut.hps.o_aw | dut.hps.o_ar) @(negedge dut.clk_f2h);
 	dut.hps.ocram_stall = 1'b1;
 	k = 0;
 	while (!(dut.ocram_awvalid === 1'b1 || dut.ocram_arvalid === 1'b1) && k < 100000) begin
