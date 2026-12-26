@@ -287,7 +287,7 @@ One page at LW `0x10000` (HPS `0xFF210000`), built with `MISTER_LW_SAVE_STAT` or
 | `0x000` | R | SHELL_MAGIC `0x43355348` ("C5SH") |
 | `0x004` | R | SHELL_GEN `0x00010002`: map generation, shell version |
 | `0x008` | R | SHELL_CAPS: bit 11 SAVE, bit 12 WIDE_MOUNT; every other bit 0 |
-| `0x00C` | R | SHELL_STAT: bit 2 (released) is 1 |
+| `0x00C` | R | SHELL_STAT: bit 2 (released) is 1 once the core's 20 ms start-up reset has ended, counted from configuration. A host that mounts or sends a file before it can lose it in RESET; the reset latch (GPO bits 31:30) can still hold the core |
 | `0x024` | R, W | SAVE_STAT, with SAVE: `{0, KNOWN[1], CHANGED[0]}`; a full-word store with bit 0 set clears CHANGED |
 
 The other words read 0. **A host reads the page only after** `CONF_STR` field 1 has named the window and GPI bit 25 reads 1 ("Discovery and safety"), then checks SHELL_MAGIC, then the CAPS bit of the function it wants. No released Main reads the page yet; an older one never does, and the core then works as without the macros.

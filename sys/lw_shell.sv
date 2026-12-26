@@ -56,7 +56,16 @@ localparam [31:0] CAP_M = 32'd1 << 12;            // WIDE_MOUNT: hps_io takes th
 `else
 localparam [31:0] CAP_M = 32'd0;
 `endif
-localparam [31:0] STAT  = 32'd1 << 2;             // released: always
+
+// released: sysmem.sv holds the core's reset for 2,000,000 cycles of this clock from configuration, and a few more
+// for its way to the core. A mount or a file sent before the end can fall into RESET, and a core may forget it.
+localparam [20:0] HOLD = 21'd2000016;
+reg        [20:0] hold_cnt = 21'd0;
+reg               released = 1'b0;
+always @(posedge clk) if (!released) begin
+	hold_cnt <= hold_cnt + 1'd1;
+	released <= hold_cnt == HOLD;
+end
 
 wire [1:0] stat;
 `ifdef MISTER_LW_SAVE_STAT
@@ -70,7 +79,7 @@ wire [9:0] a = raddr[11:2];
 assign rdata = a == 10'h000 ? MAGIC :
                a == 10'h001 ? GEN :
                a == 10'h002 ? CAP_S | CAP_M :
-               a == 10'h003 ? STAT :
+               a == 10'h003 ? {29'd0, released, 2'd0} :
                a == 10'h009 ? {30'd0, stat} : 32'd0;
 
 endmodule
