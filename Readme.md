@@ -71,6 +71,7 @@ MISTER_OCRAM_LANE        | OCRAM capture lane; needs MISTER_OCRAM_FIO
 MISTER_OCRAM_DISK        | OCRAM disk lane: every block slot, both ways (PROVISIONAL, not for use yet: docs/OCRAM_DISK.md); needs MISTER_OCRAM and MISTER_LW
 MISTER_OCRAM_POLL        | OCRAM idle poll period, a power of two of clk_100m cycles (default 12)
 MISTER_ROTATE_QUEUE      | arcade_video's screen_rotate keeps the pixels that meet a busy DDR port in a queue (3 M10K)
+MISTER_SD_WAIT           | sys/sd_card.sv: a new command waits until the host's answer to an ended read is over (slow images)
 MISTER_DISABLE_SPI_OSD   | Removes osd.v's SPI row writes; needs MISTER_OCRAM_OSD or MISTER_LW_OSD
 MISTER_DISABLE_SPI_BLK   | Removes hps_io's SPI block arms (_UNUSED = slot mask); needs a block tier per other slot
 MISTER_DISABLE_SPI_EVT   | Removes hps_io's SPI event replies; needs MISTER_OCRAM_EVT
