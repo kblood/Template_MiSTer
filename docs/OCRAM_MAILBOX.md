@@ -1,5 +1,7 @@
 # The OCRAM mailbox (proposed)
 
+New here? [CORE-MAIN-PATHS.md](CORE-MAIN-PATHS.md) explains in plain words how a core and Main choose a path.
+
 A proposed third path between the HPS and a core, beside the GPO/GPI ("SPI") link and the LW bridge window of
 `docs/LW_BRIDGE.md`. It is for bulk: OSD rows, disk blocks, replies. The HPS writes records into its own 64 KB
 **on-chip RAM** (OCRAM, physical `0xFFFF0000`), and the core fetches them as an AXI master on the Cyclone V
