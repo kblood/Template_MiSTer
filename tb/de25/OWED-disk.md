@@ -3,6 +3,8 @@
 
 What it is: [docs/DE25-DISK.md](../../docs/DE25-DISK.md).
 
+The bench `tb/de25/disk.sh` passes in all 14 arms and each of the 26 planted faults turns its arm red (2026-12-29, Icarus 12). `top.sh`'s
+run `d50` passes, and the shell's lint has no error with or without the link's block commands.
 Two cores were built with Quartus with and without the lane (docs/DE25-DISK.md, "Cost"). **No board run has been made, and no released
 Main serves the lane.**
 
