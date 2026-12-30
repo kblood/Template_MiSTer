@@ -57,9 +57,9 @@ Before you choose:
   disc tier, so they wait for it too.
 - **Whole link messages can travel through OCRAM's download channel.** With `MISTER_OCRAM_UIO` that covers more than
   files: Minimig gets its hard disk and CD32 disc data this way. Main must know it for the core; it does for Minimig.
-- **`MISTER_OCRAM_DISK` is not ready.** It is meant to carry every slot, on both boards. It has been simulated, but no
-  core uses it, and Main does not support it. A trial build for the DE10-Nano was too slow for its clock; no build for
-  the DE25-Nano has been made.
+- **`MISTER_OCRAM_DISK` is not ready.** It is meant to carry every slot. It has been simulated, and built for the
+  DE25-Nano with the Template and with PC-FX; it has never run on a board, and no released Main serves it. A trial build
+  for the DE10-Nano was too slow for its clock. [DE25-DISK.md](DE25-DISK.md) has the recipe for a core.
 - Several other tiers are young. The reference pages say what is still untested.
 
 ## How Main finds out
