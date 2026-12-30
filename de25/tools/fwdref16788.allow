@@ -8,3 +8,5 @@
 audio_out.sv de25_flt.cnt[0]
 # ascal.vhd: o_ler0's bit 7 is unused at the OHRES this build sets (2048)
 ascal.vhd o_ler0.r[7]
+# ascal.vhd: i_ldrmd feeds only the bilinear downscaler, which MISTER_DOWNSCALE_NN and MISTER_DISABLE_DOWNSCALE take out
+ascal.vhd i_ldrmd.r[7]
