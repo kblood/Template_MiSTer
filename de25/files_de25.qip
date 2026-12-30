@@ -6,3 +6,5 @@ set_global_assignment -name VERILOG_FILE       [file join $::quartus(qip_path) .
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/cos.sv ]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) ../rtl/mycore.v ]
 set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/pll.sv ]
+# built only with the disk lane (MISTER_OCRAM_DISK)
+set_global_assignment -name SYSTEMVERILOG_FILE [file join $::quartus(qip_path) rtl/tpl_disk_user.sv ]

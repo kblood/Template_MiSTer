@@ -102,6 +102,11 @@ localparam CONF_STR = {
 	"P2-, -= Options in page 2 =-;",
 	"P2-;",
 	"P2S0,DSK;",
+`ifdef MISTER_OCRAM_DISK
+	"P2S1,DSK;",
+	"P2T[20],Copy disk 0 to disk 1;",
+	"P2O[21],Show the copy's sum,Off,On;",
+`endif
 	"P2O[7:6],Option 2,1,2,3,4;",
 	"-;",
 	"-;",
@@ -133,6 +138,18 @@ wire             sd_buff_wr;
 `endif
 `endif
 
+`ifdef MISTER_OCRAM_DISK
+// an example user of two block slots: de25/rtl/tpl_disk_user.sv
+wire [31:0] du_lba[2];
+wire  [5:0] du_cnt[2];
+wire  [1:0] du_rd, du_wr, du_ack;
+wire [13:0] du_addr;
+wire  [7:0] du_dout;
+wire  [7:0] du_din[2];
+wire        du_bwr;
+wire  [7:0] du_sum;
+`endif
+
 `ifdef MISTER_DE25
 wire clk_sys;   // MISTER_DE25: declared before hps_io's port list reads it (Quartus Prime Pro: Warning 16746)
 `endif
@@ -145,6 +162,8 @@ hps_io #(.CONF_STR(CONF_STR)
 `elsif MISTER_OCRAM_BLKSZ
 	, .BLKSZ(`MISTER_OCRAM_BLKSZ)
 `endif
+`elsif MISTER_OCRAM_DISK
+	, .VDNUM(2)
 `endif
 `endif
 ) hps_io
@@ -173,6 +192,10 @@ hps_io #(.CONF_STR(CONF_STR)
 	.sd_buff_addr(sd_buff_addr),
 	.sd_buff_dout(sd_buff_dout),
 	.sd_buff_wr(sd_buff_wr),
+`elsif MISTER_OCRAM_DISK
+
+	.sd_lba(du_lba), .sd_blk_cnt(du_cnt), .sd_rd(du_rd), .sd_wr(du_wr), .sd_ack(du_ack),
+	.sd_buff_addr(du_addr), .sd_buff_dout(du_dout), .sd_buff_din(du_din), .sd_buff_wr(du_bwr),
 `endif
 `endif
 	
@@ -238,7 +261,16 @@ assign VGA_HS = HSync;
 assign VGA_VS = VSync;
 assign VGA_G  = (!col || col == 2) ? video : 8'd0;
 assign VGA_R  = (!col || col == 1) ? video : 8'd0;
+`ifdef MISTER_OCRAM_DISK
+assign VGA_B  = status[21] ? du_sum : (!col || col == 3) ? video : 8'd0;
+tpl_disk_user disk_user
+(
+	.clk(clk_sys), .reset(reset), .start(status[20]), .lba(du_lba), .cnt(du_cnt), .rd(du_rd), .wr(du_wr),
+	.ack(du_ack), .addr(du_addr), .dout(du_dout), .din(du_din), .bwr(du_bwr), .sum(du_sum)
+);
+`else
 assign VGA_B  = (!col || col == 3) ? video : 8'd0;
+`endif
 
 reg  [26:0] act_cnt;
 always @(posedge clk_sys) act_cnt <= act_cnt + 1'd1; 
