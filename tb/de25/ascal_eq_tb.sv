@@ -5,9 +5,11 @@
 // window, mode, buffers, interlace, framebuffer format and stride, latency, clocks. Every output pixel is compared, so
 // a line that comes too late in one of them shows as well.
 // +want=W (0 any, 1 framebuffer, 2 interlace, 3 downscale, 4 low latency, 5 vrr, 6 framebuffer wider than the window,
-// 7 interlace through the downscaler, 8 output lines longer than 2048 clocks). +truth=1: b's framebuffer picture is checked against the
-// memory's content. +skip=N: compare from output frame N on (12; the buffers hold start-up pictures for about 10 frames).
-// +moving=1: the input's picture changes every frame. "flicker": pixels unlike the output frame before.
+// 7 interlace through the downscaler, 8 output lines longer than 2048 clocks, 9 bob at twice the field's lines and up, 10 a
+// window of one to two times the field's lines). +truth=1: both pictures against the source: kinds 1 and 6 the memory's
+// pixels 1:1 (24 and 32 bits), kind 10 every output frame's lines from one field, nearest neighbour. +skip=N: compare from output frame N on (12;
+// the buffers hold start-up pictures for about 10 frames), +frames=N: over N frames (6, kind 10: 40).
+// +fbw=W: kinds 1 and 6 with a window of W pixels, see there. +moving=1: the input's picture changes every frame. "flicker": pixels unlike the output frame before.
 `timescale 1ns/1ps
 `default_nettype none
 module ascal_eq_mem(input wire clk, input wire [27:0] a, input wire [7:0] n, input wire rd, wr, output wire hold,
@@ -111,15 +113,26 @@ function automatic [23:0] fbp(input integer x, input integer y);   // the frameb
 	automatic integer by = 32'h2200_0000 + y * (strd != 0 ? strd : (fw * bpp + `EQ_NB - 1) / `EQ_NB * `EQ_NB) + x * bpp;
 	automatic logic [31:0] w = 0;
 	for (int k = 0; k < bpp; k++) begin automatic logic [31:0] b = by + k; w[k*8 +: 8] = 8'((b * 32'd2654435761) >> 23) ^ b[7:0]; end
-	fbp = {w[7:0], w[15:8], w[23:16]};
+	fbp = fmt[4] ? {w[23:16], w[15:8], w[7:0]} : {w[7:0], w[15:8], w[23:16]};
 endfunction
+// one field's pixel (the input's formula) within one source line and column of the nearest one
+function automatic bit fldok(input [23:0] p, input integer x, input integer y, input integer f);
+	automatic integer sx = x * iw / (h1 - h0 + 1), sy = y * ih / (v1 - v0 + 1);
+	fldok = 0;
+	for (int a = sx - 1; a <= sx + 1; a++) for (int l = 2 * sy - 2 + f; l <= 2 * sy + 2 + f; l += 2)
+		if (a >= 0 && a < iw && l >= 0 && l < 2 * ih && p == {8'(a * 37 + l * 11), 8'(a * a / 4 + l * 13), 8'(a * l + a * 3)}) fldok = 1;
+endfunction
+integer tbada = 0, tf [0:3];   // tf: this frame's pixels that are not of field 0 or 1, for a and b
+initial for (int k = 0; k < 4; k++) tf[k] = 0;
 always @(posedge o_clk) begin
 	sr[0] <= oa; for (int k = 1; k < 16; k++) sr[k] <= sr[k - 1];
 	if (nf >= skip) begin
 		if (ob[4:0] != od[4:0]) badc = badc + 1;
 		if (ob[2]) begin npx = npx + 1; if (ob[28:5] != px0) lit = lit + 1; px0 = ob[28:5];
 			if (ob[28:5] != od[28:5]) begin bad = bad + 1; if (bad < 4 && $test$plusargs("show")) $display("  frame %0d x %0d y %0d: a %h b %h", nf, ux, uy, od[28:5], ob[28:5]); end
-			if (truth && fb && ux >= h0 && ux <= h1 && uy >= v0 && uy <= v1) begin tn = tn + 1; if (ob[28:5] != fbp(ux - h0, uy - v0)) tbad = tbad + 1; end
+			if (truth && fb && ux >= h0 && ux <= h1 && uy >= v0 && uy <= v1) begin tn = tn + 1; if (ob[28:5] != fbp(ux - h0, uy - v0)) tbad = tbad + 1; if (od[28:5] != fbp(ux - h0, uy - v0)) tbada = tbada + 1; end
+			if (truth && inter && ux >= h0 && ux <= h1 && uy >= v0 && uy <= v1) begin tn = tn + 1;
+				for (int f = 0; f < 2; f++) begin if (!fldok(od[28:5], ux - h0, uy - v0, f)) tf[f] = tf[f] + 1; if (!fldok(ob[28:5], ux - h0, uy - v0, f)) tf[2 + f] = tf[2 + f] + 1; end end
 		end
 		if (ob[2] && uy < 512 && ux < 2048) begin
 			if (nf > skip) begin if (la[{uy[8:0], ux[10:0]}] != od[28:5]) fa = fa + 1; if (lb[{uy[8:0], ux[10:0]}] != ob[28:5]) fb2 = fb2 + 1; end
@@ -128,14 +141,17 @@ always @(posedge o_clk) begin
 		if (ll[0][3:0] != ll[1][3:0]) badll = badll + 1;
 		if (ll[0][4] != ll[1][4]) badll = badll + 1;
 	end
+	if (truth && fb && nf == skip && $test$plusargs("where") && ob[2] && ux <= h1 && uy < 3 && ob[28:5] != fbp(ux - h0, uy - v0))
+		$display("  y %0d x %0d: b %h, right %h, next %h", uy, ux, ob[28:5], fbp(ux - h0, uy - v0), fbp(ux - h0 + 1, uy - v0));
 	if (ob[2]) ux = ux + 1;
 	if (pde && !ob[2]) begin ux = 0; uy = uy + 1; end
-	if (ob[3] && !pvs) begin nf = nf + 1; uy = 0; end
+	if (ob[3] && !pvs) begin nf = nf + 1; uy = 0;
+		tbada = tbada + (tf[0] < tf[1] ? tf[0] : tf[1]); tbad = tbad + (tf[2] < tf[3] ? tf[2] : tf[3]); for (int k = 0; k < 4; k++) tf[k] = 0; end
 	pvs = ob[3]; pde = ob[2];
 	if (nf == nfr + skip) begin
-		$display("%s seed %0d want %0d: in %0dx%0d%s out %0dx%0d+%0d+%0d window %0d-%0d %0d-%0d mode %0d%s%s%s lat %0d%s | pixels %0d changes %0d | differ %0d sync %0d tune %0d | truth %0d of %0d wrong | flicker a %0d b %0d",
+		$display("%s seed %0d want %0d: in %0dx%0d%s out %0dx%0d+%0d+%0d window %0d-%0d %0d-%0d mode %0d%s%s%s lat %0d%s | pixels %0d changes %0d | differ %0d sync %0d tune %0d | truth %0d of %0d wrong, a %0d | flicker a %0d b %0d",
 			bad + badc + badll == 0 ? "same" : "DIFF", seed0, want, iw, ih, inter ? "i" : "", ow, oh, hb, vb, h0, h1, v0, v1, mode, bob ? " bob" : "", vrr ? " vrr" : "",
-			fb ? $sformatf(" fb %0dx%0d fmt %0h stride %0d", fw, fh, fmt, strd) : "", lat, stall ? " stalls" : "", npx, lit, bad, badc, badll, tbad, tn, fa, fb2);
+			fb ? $sformatf(" fb %0dx%0d fmt %0h stride %0d", fw, fh, fmt, strd) : "", lat, stall ? " stalls" : "", npx, lit, bad, badc, badll, tbad, tn, tbada, fa, fb2);
 		$finish;
 	end
 end
@@ -144,20 +160,25 @@ integer seed0;
 initial begin
 	void'($value$plusargs("seed=%d", seed)); void'($value$plusargs("want=%d", want)); void'($value$plusargs("truth=%d", truth));
 	void'($value$plusargs("skip=%d", skip)); void'($value$plusargs("moving=%d", mov));
+	if (want == 10) nfr = 40;   // the two fields' buffer numbers part only now and then
+	void'($value$plusargs("frames=%d", nfr));
 	seed0 = seed; seed = seed * 7919 + 13;
 	ow = rnd(20, 90) * 8; oh = rnd(100, 260); hb = rnd(90, 200); vb = rnd(20, 45);
 	iw = rnd(100, 360); ih = rnd(80, 250); ihb = rnd(60, 120); ivb = rnd(16, 30); cdiv = rnd(1, 3); moving = mov;
 	md = rnd(0, 4); tb = 1; lat = rnd(5, 60); stall = rnd(0, 3) == 0; sfmt = 2'(rnd(0, 2)); inter = 0;
 	fmt = 6; bpp = 4; fw = 320; fh = 200; strd = 0; pn = 1'(rnd(0, 1)); swb = 1'(rnd(0, 1));
 	if (want == 0 && rnd(0, 3) == 0) inter = 1;
-	if (want == 2 || want == 7) inter = 1;
+	if (want == 2 || want == 7 || want >= 9) inter = 1;
 	if (want == 3 || want == 7) begin iw = rnd(300, 700); ih = want == 7 ? rnd(200, 300) : rnd(200, 420); ow = rnd(20, 36) * 8; oh = rnd(100, 190); end
 	if (want == 4) tb = 0;
 	if (want == 5) vrr = 1;
 	if (want == 8) begin ow = 1920; hb = 280; oh = 60; vb = 20; end
 	if (inter && want != 7) begin ih = rnd(60, 120); oh = rnd(2 * ih, 260); bob = 1'(rnd(0, 1)); end
+	if (want == 9) begin ih = rnd(60, 110); oh = rnd(2 * ih + 2, 260); bob = 1; end
+	if (want == 10) begin ih = rnd(80, 160); oh = ih + rnd(5, ih - 10); if (truth != 0) begin bob = 0; md = 0; sfmt = 1; end end
 	h0 = rnd(0, 3) == 0 ? 0 : rnd(0, ow / 5); h1 = ow - 1 - (h0 == 0 ? 0 : rnd(0, ow / 5));
 	v0 = rnd(0, 2) == 0 ? 0 : rnd(0, oh / 5); v1 = oh - 1 - (v0 == 0 ? 0 : rnd(0, oh / 5));
+	if (want >= 9) begin v0 = 0; v1 = oh - 1; end
 	if (want == 8) begin h0 = 0; h1 = ow - 1; iw = rnd(200, 700); end
 	if (want == 1 || want == 6) begin
 		fb = 1;
@@ -166,15 +187,20 @@ initial begin
 		if (fmt[2:0] == 4 && rnd(0, 1) == 1) fmt = fmt | 8;
 		fw = rnd(16, (h1 - h0 + 1) / 8) * 8; fh = rnd(50, v1 - v0 + 1); if (rnd(0, 2) == 0) begin fw = h1 - h0 + 1; fh = v1 - v0 + 1; end
 		if (want == 6) begin fw = (h1 - h0 + 1) + rnd(1, 80) * 8; fh = v1 - v0 + 1; end
-		if (truth != 0) begin fmt = 6; bpp = 4; mode = 0; md = 0; if (want == 1) begin fw = h1 - h0 + 1; fh = v1 - v0 + 1; end end
+		if (truth != 0) begin bpp = rnd(3, 4); fmt = (bpp == 3 ? 5 : 6) + 16 * rnd(0, 1); md = 0; if (want == 1) begin fw = h1 - h0 + 1; fh = v1 - v0 + 1; end end
 		if (rnd(0, 1) == 1) strd = (fw * bpp + `EQ_NB - 1) / `EQ_NB * `EQ_NB + rnd(0, 2) * `EQ_NB;
 	end
+	if ($value$plusargs("fbw=%d", h1)) begin   // a window of that many pixels, framebuffer +fbx=N pixels wider, +fbb=N bytes a pixel
+		h0 = 0; ow = (h1 + 7) / 8 * 8; h1 = h1 - 1; oh = 40; v0 = 0; v1 = 39; fh = 40; strd = 0; fmt = 6; bpp = 4; fw = 0;
+		void'($value$plusargs("fbb=%d", bpp)); void'($value$plusargs("fbx=%d", fw)); fw = fw + h1 + 1; fmt = bpp + 2;
+	end
+	if (truth != 0 && fb) hb = hb + 200;   // room to copy a line of two 2048-byte bursts, as real modes have
 	mode = {1'b0, tb, 3'(md)};
 	o_h = rnd(50, 90) / 10.0; if (want == 8) o_h = 3.4;
 	// the input's frame about as long as the output's, never the same: 0.93 to 1.07; the low-latency case 1.00
 	i_h = o_h * (ow + hb) * (oh + vb) / (1.0 * (iw + ihb) * (ih + ivb) * cdiv) * (want == 4 ? 1.0 : rnd(93, 107) / 100.0);
 	#1000 rn = 1;
-	#400_000_000 $display("DIFF seed %0d want %0d: timeout (%0d frames)", seed0, want, nf); $finish;
+	#2_000_000_000 $display("DIFF seed %0d want %0d: timeout (%0d frames)", seed0, want, nf); $finish;
 end
 endmodule
 `default_nettype wire
