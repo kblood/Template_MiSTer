@@ -58,8 +58,8 @@ Before you choose:
 - **Whole link messages can travel through OCRAM's download channel.** With `MISTER_OCRAM_UIO` that covers more than
   files: Minimig gets its hard disk and CD32 disc data this way. Main must know it for the core; it does for Minimig.
 - **`MISTER_OCRAM_DISK` is not ready.** It is meant to carry every slot. It has been simulated, but it has never run on a
-  board, and no released Main serves it. A trial build for the DE10-Nano was too slow for its clock.
-  [OCRAM_DISK.md](OCRAM_DISK.md) has the recipe for a core.
+  board, and no released Main serves it. The Template built with it meets timing on the DE10-Nano, with
+  little to spare. [OCRAM_DISK.md](OCRAM_DISK.md) has the recipe for a core.
 - Several other tiers are young. The reference pages say what is still untested.
 
 ## How Main finds out

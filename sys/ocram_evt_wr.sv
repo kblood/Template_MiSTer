@@ -32,7 +32,7 @@ module ocram_evt_wr #(parameter integer N = 7)
 	input  wire            t_set,        // the session read H_IDX[3]: t_d is the tail
 	input  wire [15:0]     t_d,
 	output wire [15:0]     head,         // the head, last published
-	output wire [15:0]     tail,         // the tail, last read
+	output wire [15:0]     tail,         // the tail, last read (two edges after its read)
 	output wire [15:0]     head_nx,      // the open record's head store value
 	output wire [15:0]     free,         // 2,048 - (head - tail), modulo 2^16
 	output wire            act,          // a record is open
@@ -89,6 +89,9 @@ reg         first_q = 1'b0;            // rec_k == 1
 reg         last_q = 1'b0;             // rec_k == rec_len_q + 1: the next store is the head
 reg  [15:0] head_nx_q = 16'd0;         // head_q + rec_len_q + 1
 reg  [15:0] free_q = EVT_WORDS;        // EVT_WORDS - (head_q - tail_q)
+// the tail as read, a stage before the room: the bridge's read data has a check of its own in that cycle
+reg         t_set_q = 1'b0;
+reg  [15:0] t_d_q = 16'd0;
 reg         room_q = 1'b1;             // head_q - tail_q <= EVT_WORDS
 reg   [1:0] fly = FL_NONE;
 reg         rt_q = 1'b0;               // the header or payload store at rec_k failed: it goes again
@@ -144,10 +147,12 @@ assign hfly    = fly == FL_HEAD;
 
 // the head and tail as they are after this edge: the room is ready the cycle either moves
 wire [15:0] head_n = pub_w ? head_nx_q : clr ? 16'd0 : head_q;
-wire [15:0] tail_n = t_set ? t_d : clr ? 16'd0 : tail_q;
+wire [15:0] tail_n = clr ? 16'd0 : t_set_q ? t_d_q : tail_q;
 wire [15:0] wait_n = head_n - tail_n;
 
 always @(posedge clk) begin
+	t_set_q <= t_set && !clr;
+	t_d_q   <= t_d;
 	head_q <= head_n;
 	tail_q <= tail_n;
 	free_q <= EVT_WORDS - wait_n;

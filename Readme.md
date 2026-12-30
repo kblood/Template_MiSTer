@@ -89,7 +89,7 @@ Feature | Macro | What the host needs
 --------|-------|--------------------
 The core says whether its save memory has changed | MISTER_LW_SAVE_STAT, and `save_idle` connected in the core | a Main that reads SAVE_STAT
 Images on block slots 7 to 9 | MISTER_WIDE_MOUNT | a Main that sends the wide mount word
-Every block slot over the OCRAM mailbox | MISTER_OCRAM_DISK | a Main that binds the disk lane. **Do not set it yet:** simulated only, and it misses timing (docs/OCRAM_DISK.md)
+Every block slot over the OCRAM mailbox | MISTER_OCRAM_DISK | a Main that binds the disk lane. **Do not set it yet:** never run on a board (docs/OCRAM_DISK.md)
 
 No released Main has them; with any other Main the core works as without the macro. MISTER_ROTATE_QUEUE needs nothing of Main.
 

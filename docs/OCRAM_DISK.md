@@ -5,10 +5,8 @@
 the mailbox of [OCRAM_MAILBOX.md](OCRAM_MAILBOX.md) instead of the serial link. The core's text does not change, and
 the link stays as the fallback. Without the macro nothing is built.
 
-**Status: simulated only. The lane has not run on a board, and no released Main uses it. No core should set the macro yet:**
-
-- With today's Main the link serves every block as before, so a core gains nothing.
-- It misses timing on the DE10-Nano. Quartus 17.0.2, seed 1, two block slots in use: -1.053 ns ("Cost").
+**Status: simulated and fitted. The lane has not run on a board, and no released Main uses it. No core should set the macro yet:**
+with today's Main the link serves every block as before, so a core gains nothing.
 
 Times here are computed, areas estimated, unless the text says otherwise.
 
@@ -130,9 +128,10 @@ stands still; a core with `MISTER_OCRAM_LANE` holds `ioctl_wait` while a capture
 Fitted once, in the Template with two block slots added, on Cyclone V: 610 ALMs, no block memory, DSP or PLL. Estimated for 10 slots: 680.
 A core without `MISTER_OCRAM` pays the mailbox's floor as well.
 
-**That build did not meet timing** (Quartus 17.0.2, seed 1; LW pads, the shell page, OCRAM OSD, FIO, UIO, EVT, LANE and
-DISK): -1.053 ns setup on the 100 MHz bridge clock, from the bridge's read data through the event ring's tail check to
-`ocram_evt_wr|room_q`. No lane cell is on that path. So no core should set the macro until it is fixed;
+**Timing** (Quartus 17.0.2, seed 1; LW pads, the shell page, OCRAM OSD, FIO, UIO, EVT, LANE and DISK). The first build missed setup by
+1.053 ns on the 100 MHz bridge clock, from the bridge's read data through the event ring's tail check to `ocram_evt_wr|room_q`. That
+tail now has a register of its own before the ring's room is counted. The same set of tiers, built again, meets timing: worst setup slack
++0.312 ns, hold +0.246 ns, 9,739 ALMs for the whole Template. The margin is small, so every core needs its own report;
 [OCRAM_MAILBOX.md](OCRAM_MAILBOX.md), "Timing rule".
 
 ## Recipe: moving a core
