@@ -6,7 +6,7 @@
 // a line that comes too late in one of them shows as well.
 // +want=W (0 any, 1 framebuffer, 2 interlace, 3 downscale, 4 low latency, 5 vrr, 6 framebuffer wider than the window,
 // 7 interlace through the downscaler, 8 output lines longer than 2048 clocks, 9 bob at twice the field's lines and up, 10 a
-// window of one to two times the field's lines). +truth=1: both pictures against the source: kinds 1 and 6 the memory's
+// window of one to two times the field's lines, 11 a window as wide as the line buffers, 2048). +truth=1: both pictures against the source: kinds 1 and 6 the memory's
 // pixels 1:1 (24 and 32 bits), kind 10 every output frame's lines from one field, nearest neighbour. +skip=N: compare from output frame N on (12;
 // the buffers hold start-up pictures for about 10 frames), +frames=N: over N frames (6, kind 10: 40).
 // +fbw=W: kinds 1 and 6 with a window of W pixels, see there. +moving=1: the input's picture changes every frame. "flicker": pixels unlike the output frame before.
@@ -168,18 +168,18 @@ initial begin
 	md = rnd(0, 4); tb = 1; lat = rnd(5, 60); stall = rnd(0, 3) == 0; sfmt = 2'(rnd(0, 2)); inter = 0;
 	fmt = 6; bpp = 4; fw = 320; fh = 200; strd = 0; pn = 1'(rnd(0, 1)); swb = 1'(rnd(0, 1));
 	if (want == 0 && rnd(0, 3) == 0) inter = 1;
-	if (want == 2 || want == 7 || want >= 9) inter = 1;
+	if (want == 2 || want == 7 || want == 9 || want == 10) inter = 1;
 	if (want == 3 || want == 7) begin iw = rnd(300, 700); ih = want == 7 ? rnd(200, 300) : rnd(200, 420); ow = rnd(20, 36) * 8; oh = rnd(100, 190); end
 	if (want == 4) tb = 0;
 	if (want == 5) vrr = 1;
-	if (want == 8) begin ow = 1920; hb = 280; oh = 60; vb = 20; end
+	if (want == 8 || want == 11) begin ow = want == 8 ? 1920 : 2048; hb = 280; oh = 60; vb = 20; end
 	if (inter && want != 7) begin ih = rnd(60, 120); oh = rnd(2 * ih, 260); bob = 1'(rnd(0, 1)); end
 	if (want == 9) begin ih = rnd(60, 110); oh = rnd(2 * ih + 2, 260); bob = 1; end
 	if (want == 10) begin ih = rnd(80, 160); oh = ih + rnd(5, ih - 10); if (truth != 0) begin bob = 0; md = 0; sfmt = 1; end end
 	h0 = rnd(0, 3) == 0 ? 0 : rnd(0, ow / 5); h1 = ow - 1 - (h0 == 0 ? 0 : rnd(0, ow / 5));
 	v0 = rnd(0, 2) == 0 ? 0 : rnd(0, oh / 5); v1 = oh - 1 - (v0 == 0 ? 0 : rnd(0, oh / 5));
-	if (want >= 9) begin v0 = 0; v1 = oh - 1; end
-	if (want == 8) begin h0 = 0; h1 = ow - 1; iw = rnd(200, 700); end
+	if (want == 9 || want == 10) begin v0 = 0; v1 = oh - 1; end
+	if (want == 8 || want == 11) begin h0 = 0; h1 = ow - 1; iw = rnd(200, 700); end
 	if (want == 1 || want == 6) begin
 		fb = 1;
 		case (rnd(0, 3)) 0: begin fmt = 3; bpp = 1; end 1: begin fmt = 4; bpp = 2; end 2: begin fmt = 5; bpp = 3; end default: begin fmt = 6; bpp = 4; end endcase
@@ -196,7 +196,7 @@ initial begin
 	end
 	if (truth != 0 && fb) hb = hb + 200;   // room to copy a line of two 2048-byte bursts, as real modes have
 	mode = {1'b0, tb, 3'(md)};
-	o_h = rnd(50, 90) / 10.0; if (want == 8) o_h = 3.4;
+	o_h = rnd(50, 90) / 10.0; if (want == 8 || want == 11) o_h = 3.4;
 	// the input's frame about as long as the output's, never the same: 0.93 to 1.07; the low-latency case 1.00
 	i_h = o_h * (ow + hb) * (oh + vb) / (1.0 * (iw + ihb) * (ih + ivb) * cdiv) * (want == 4 ? 1.0 : rnd(93, 107) / 100.0);
 	#1000 rn = 1;
