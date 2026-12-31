@@ -1696,9 +1696,15 @@ reg [3:0] resto = 0;
 reg calch = 0;
 `endif
 always @(posedge clk_vid) begin
+`ifdef MISTER_DE25
+	// wide enough for any picture: 8191 pixels and lines, 65535 clocks of clk_vid in a line; the words read 32 bits
+	reg [12:0] hcnt, vcnt;
+	reg [15:0] ccnt;
+`else
 	integer hcnt;
 	integer vcnt;
 	integer ccnt;
+`endif
 	reg [7:0] pcnt;
 	reg [7:0] de_v;
 	reg [15:0] de_h;
@@ -1777,7 +1783,12 @@ if (1) begin : de25_vid_time
 reg calch = 0;
 `endif
 always @(posedge clk_100) begin
+`ifdef MISTER_DE25
+	reg [25:0] vtime;          // 0.67 s
+	reg [16:0] htime, hcnt;    // 1.3 ms
+`else
 	integer vtime, htime, hcnt;
+`endif
 	reg old_vs, old_hs, old_vs2, old_hs2, old_de, old_de2;
 `ifndef MISTER_DE25
 	reg calch = 0;
@@ -1828,7 +1839,11 @@ end
 
 reg [31:0] vid_vtime_hdmi;
 always @(posedge clk_100) begin
+`ifdef MISTER_DE25
+	reg [25:0] vtime;
+`else
 	integer vtime;
+`endif
 	reg old_vs, old_vs2;
 
 	old_vs <= vs_hdmi;

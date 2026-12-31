@@ -71,6 +71,7 @@ one de10_same tb/de25/de10_same.sh
 one de10_same_faults tb/de25/de10_same_faults.sh
 one parity tb/de25/parity.sh
 one static tb/de25/static.sh
+one vidcalc tb/de25/vidcalc.sh
 if [ "$MODE" = full ]; then
 	one run_ddr tb/de25/run_ddr.sh
 	one pclk_vadj tb/de25/pclk.sh vadj vadj_SLOW
