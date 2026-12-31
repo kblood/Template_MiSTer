@@ -3058,9 +3058,11 @@ assign hdmi_tx_vs = HDMI_TX_VS;
 ///////////////////////////  AUDIO  ///////////////////////////
 // audio_out's I2S to the ADV7513 (I2S, 16-bit, 48 kHz in its table); MCLK is clk_audio, as on the DE10
 assign HDMI_MCLK = clk_audio;
+wire rst_aout;   // the core's reset and 0x39's, released on audio_out's own clock
+de25_rst_sync rstaout_sync(.clk(clk_audio), .src(reset | areset), .q(rst_aout));
 audio_out audio_out
 (
-	.reset(reset | areset),
+	.reset(rst_aout),
 	.clk(clk_audio),
 	.att(vol_att),
 	.boost(vol_boost),
