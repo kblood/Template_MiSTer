@@ -4,13 +4,14 @@
 # copied instead of included, (c) a PLL location assignment whose instance path names nothing or whose site is in bank
 # 3A, or a placed PLL of ours without one; and after the fit (d) a PLL output that is not the frequency or phase asked
 # for, (e) an SDRAM pin without its registers in the I/O cell, (f) a DDRAM_CLK or DDRAM2_CLK above what the port's
-# clock crossings are bounded for. Before the compile also (g): a second SDRAM bus (MISTER_DUAL_SDRAM) whose core never
+# clock crossings are bounded for, (h) a set_parameter of the qsf that names no parameter (Critical Warning 19927: the build is as
+# if the line were not there). Before the compile also (g): a second SDRAM bus (MISTER_DUAL_SDRAM) whose core never
 # reads SDRAM2_EN. Run from de25/tools/build.sh.
 # usage: python3 -I de25/tools/port-check.py --pre REV | --post REV FIT_RPT STA_RPT [SYN_RPT]
 #   --pre   before the compile: (a), (b), and (c) against the sources (each path segment an instance or generate label
 #           of the module above it, down to the IP_FILE's instance; below it is the IP's, checked after the fit)
 #   --post  after it, also: each core SDC's get_clocks patterns against the STA report's Clocks panel, (c) both ways
-#           against the fit report's PLL Usage Summary, and (d) to (f). SYN_RPT (default: FIT_RPT's, .syn.rpt) names
+#           against the fit report's PLL Usage Summary, (d) to (f) and (h). SYN_RPT (default: FIT_RPT's, .syn.rpt) names
 #           the constant and the disabled pins. That a PLL sits where the qsf puts it is lint-a5's (P) check.
 # The core's files it reads, beside the build's: de25/de10_revision (the DE10 project whose SDC files and macros (a)
 # compares), de25/sdc_disposition, and where they are needed de25/macro_disposition (<MACRO>|not set|<reason>, or
@@ -761,6 +762,21 @@ def sdram_io(fit, syn):
           (n, len(used), len([p for p in pins if p in const])))
 
 
+# ---- (h) a set_parameter that reached nothing ----
+def lost_parameters(syn):
+    if not os.path.exists(syn):
+        return                                       # sdram_io() has said so
+    names = {}
+    with open(syn, errors='replace') as fh:
+        for line in fh:
+            if re.match(r'\s*Critical Warning \(19927\):', line):
+                m = re.search(r"Parameter '([^']+)'", line)
+                names[m.group(1) if m else line.strip()] = 1
+    for n in names:
+        err('(h) %s: set_parameter %s names no parameter of the top level (Critical Warning 19927): the build does not have it. '
+            'sys_top_de25 and the core take VERILOG_MACROs (docs/DE25.md, "The macros")' % (syn, n))
+
+
 # ---- (f) the DDR ports' client clocks ----
 # the ports' Gray pointers are bounded to 0.8 of a period of these (de25_lw.sdc): ddr_axi4 5 ns, ddr_ll 3 ns
 DDR_LIMITS = ((r'ddr_axi4\|p_ram1\|f_cmd\|', 'DDRAM_CLK', 160.0), (r'lp4b\|b_axi\|p_ram1\|f_cmd\|', 'DDRAM2_CLK', 160.0),
@@ -889,7 +905,9 @@ def main():
         print('port-check: info (c) after the fit: %d placed PLLs, %d of ours (an IOPLL IP_FILE of the qsf)' %
               (len(placed), len(ours)))
         pll_outputs(fit, ipf)
-        sdram_io(fit, a[4] if len(a) == 5 else re.sub(r'\.fit\.rpt$', '.syn.rpt', fit))
+        syn = a[4] if len(a) == 5 else re.sub(r'\.fit\.rpt$', '.syn.rpt', fit)
+        sdram_io(fit, syn)
+        lost_parameters(syn)
         ddr_clocks(a[3])
     finish()
 

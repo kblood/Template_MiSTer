@@ -412,6 +412,9 @@ a4() {
 	want 1 ' DDRAM_CLK is .*pll_core_outclk0 at 171.82 MHz: above 160' "A4 only the first" post minimig
 	E='sta:/p_ram1|f_cmd|g_x.ddrf_w_lwgray/s/de25_pll_vid_outclk0/gone_outclk0/'
 	want 1 'gone_outclk0 in the CDC row, which the Clocks panel does not list' "A4 one of them unknown" post minimig
+	# a set_parameter that names nothing (a core's own line): two such builds came out bit for bit the same
+	E="syn:\$a Critical Warning (19927): Parameter 'ASCAL_BURST' is set with a 'set_parameter' command in the QSF but does not exist in the entity definition"
+	want 1 '\(h\) .*set_parameter ASCAL_BURST names no parameter' "A4 a set_parameter that reached nothing" post nes
 	E=''
 
 	# the IP's own message, before the compile

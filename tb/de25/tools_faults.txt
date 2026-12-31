@@ -64,6 +64,7 @@ A4_NOROW|A4|port-check.py|s/if name in built and not clock.get(name):/if False:/
 A4_LIST|A4|port-check.py|s/in m.group(2).split(','):/in m.group(2).split(',')[:1]:/
 A4_RANGE|A4|port-check.py|s/range(ends\[0\], ends\[-1\] + 1)/ends/
 A4_SENTENCE|A4|port-check.py|s/ and not f\[2\].startswith('More than one clock feeds ')//
+A4_PARAM|A4|port-check.py|s/^        lost_parameters(syn)$/        pass/
 A4_IPGEN|A4|build.sh|s/^		return \$miss$/		return 0/
 A4_IPACC|A4|build.sh|s/grep -q "^\$o|\[0-9\]"/grep -q "[0-9]"/
 A4_STAMP|A4|build.sh|s/^	mv de25\/ip\/inputs.sha256 de25\/ip\/inputs.sha256.pending$/	cp de25\/ip\/inputs.sha256 de25\/ip\/inputs.sha256.pending/
