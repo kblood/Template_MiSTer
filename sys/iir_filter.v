@@ -81,7 +81,11 @@ wire [39:0] tap0;
 wire [39:0] tap1, tap2;
 reg        ch = 0;
 `endif
-iir_filter_tap iir_tap_0
+iir_filter_tap
+`ifdef MISTER_DE25
+#(.stereo(stereo))
+`endif
+iir_tap_0
 (
 	.clk(clk),
 	.reset(reset),
@@ -98,7 +102,11 @@ iir_filter_tap iir_tap_0
 `ifndef MISTER_DE25
 wire [39:0] tap1;
 `endif
-iir_filter_tap iir_tap_1
+iir_filter_tap
+`ifdef MISTER_DE25
+#(.stereo(stereo))
+`endif
+iir_tap_1
 (
 	.clk(clk),
 	.reset(reset),
@@ -115,7 +123,11 @@ iir_filter_tap iir_tap_1
 `ifndef MISTER_DE25
 wire [39:0] tap2;
 `endif
-iir_filter_tap iir_tap_2
+iir_filter_tap
+`ifdef MISTER_DE25
+#(.stereo(stereo))
+`endif
+iir_tap_2
 (
 	.clk(clk),
 	.reset(reset),
@@ -166,6 +178,9 @@ assign {output_l, output_r} = out;
 endmodule
 
 module iir_filter_tap
+`ifdef MISTER_DE25
+#(parameter stereo = 1)
+`endif
 (
 	input         clk,
 	input         reset,
@@ -195,6 +210,16 @@ begin
 end
 endfunction
 
+`ifdef MISTER_DE25
+// ch turns with every ce in stereo, so the other channel's value is the one before: a row of two, no multiplexer
+reg [39:0] intreg0, intreg1;
+always @(posedge clk, posedge reset) begin
+	if(reset) {intreg0,intreg1} <= 80'd0;
+	else if(ce) {intreg1,intreg0} <= {intreg0, x_mul(x) - y_mul[60:21] + z};
+end
+
+assign tap = stereo ? intreg1 : intreg0;
+`else
 (* ramstyle = "logic" *) reg [39:0] intreg[2];
 always @(posedge clk, posedge reset) begin
 	if(reset) {intreg[0],intreg[1]} <= 80'd0;
@@ -202,6 +227,7 @@ always @(posedge clk, posedge reset) begin
 end
 
 assign tap = intreg[ch];
+`endif
 
 endmodule
 
