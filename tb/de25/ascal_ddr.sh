@@ -11,6 +11,7 @@
 # env: ASCAL_DDR_OUT (default tb/out/ascal_ddr), ASCAL_DDR_JOBS (8), ASCAL_DDR_LATS ("8 16 32 64"),
 #      GHDL (ghdl on the host: the container has none), ASCAL_DDR_IMAGE (verilator with docker, when the host's PATH
 #      has none; default r513-vl:local). The C++ is compiled and run on the host, whose g++ the container lacks,
+#      ASCAL_DDR_VHD (sys/ascal.vhd: a changed copy, for ascal_mark.sh)
 #      TB_RD_OUT TB_WR_OUT TB_MAXB (ddr_axi4's parameters, default 4 4 16)
 set -eu
 cd "$(dirname "$0")/../.."
@@ -52,7 +53,7 @@ for nb in 2048 256; do
 	# RAMBASE 0x1E00_0000 and RAMSIZE 0x0080_0000 (DESIGN 2.5), the generics sys_top_de25 gives it
 	"$GHDL" --synth --std=08 -frelaxed -Wno-hide --out=verilog -gRAMBASE=00011110000000000000000000000000 \
 		-gRAMSIZE=00000000100000000000000000000000 -gN_BURST=$nb -gN_AW=28 -gN_DW=128 -gFRAC=8 -gPALETTE2=false \
-		sys/ascal.vhd -e ascal > "$O/ascal_nb$nb.v" 2> "$O/synth_nb$nb.log" ||
+		"${ASCAL_DDR_VHD:-sys/ascal.vhd}" -e ascal > "$O/ascal_nb$nb.v" 2> "$O/synth_nb$nb.log" ||
 		{ echo "ascal_ddr.sh: GHDL synthesis failed (N_BURST $nb)"; tail -5 "$O/synth_nb$nb.log"; exit 1; }
 	rm -rf "${O:?}/obj_nb$nb"
 	VA="--cc --exe --main --timing -O3 --x-assign 0 --x-initial 0 -Wno-fatal -Wno-lint -Wno-style

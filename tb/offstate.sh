@@ -35,7 +35,7 @@
 #      the file defines begins with LW_ (or, in hps_ocram_master.sv, MISTER_OCRAM_) and is undefined before the
 #      file ends; it undefines no macro it did not define; it defines no MISTER_LW_DIAG (a build sets that one).
 #   4. Every other file under sys/ (but sys/de25/), and files.qip, is byte-identical to upstream, except that sys/ascal.vhd,
-#      with its OHRESC declaration (4096) dropped and OHRESC read as OHRESH, is: upstream's OHRESH is 4096 at the default
+#      with its OHRESC declaration (4096) dropped, OHRESC read as OHRESH and the line change's edits taken out, is: upstream's OHRESH is 4096 at the default
 #      OHRES 2304, so only an OHRES 1024 or 2048 build changes; sys.qip adds only
 #      SYSTEMVERILOG_FILE lines for LW-only files, SOURCE_FILE lines for the OCRAM headers (sys/ocram_*.vh, which
 #      only a guarded `include reads) and one SDC_FILE line for lw_bridge.sdc, right after
@@ -475,6 +475,28 @@ def tree(root):
             r.add(os.path.relpath(os.path.join(d, x), root))
     return r
 mine, theirs = tree('.'), tree(UP)
+ASCAL_LINE = (   # sys/ascal.vhd's edits for the line change: (this text, upstream's)
+    (b'\tTYPE arr_uv4 IS ARRAY (natural RANGE <>) OF unsigned(3 DOWNTO 0);\n',
+     b''),
+    (b'\tSIGNAL o_firsts,o_firsts1 : std_logic;\n\tSIGNAL o_firsts_v : std_logic_vector(2 TO 5);\n',
+     b'\tSIGNAL o_altx1,o_altx2 : unsigned(3 DOWNTO 0);\n\tSIGNAL o_firsts,o_firsts1 : std_logic;\n'),
+    (b'\tSIGNAL o_altv : arr_uv4(0 TO 2); -- Line buffer of each block read\n\tSIGNAL o_altxv : arr_uv4(1 TO 16); -- Line buffer of each pixel, beside o_copyv\n\tATTRIBUTE altera_attribute : string;\n\tATTRIBUTE altera_attribute OF o_altxv : SIGNAL IS "-name AUTO_SHIFT_REGISTER_RECOGNITION OFF";\n',
+     b''),
+    (b'o_altx<=o_altv(0);',
+     b'o_altx<=o_alt;'),
+    (b"\t\t\t-- With the pixels' own delay, or the mark meets the last pixels of the line before\n\t\t\to_firsts_v<=o_firsts_v(3 TO 5) & o_firsts1;\n\t\t\tIF o_firsts_v(2)='1' THEN\n",
+     b"\t\t\tIF o_firsts1='1' THEN\n"),
+    (b'\t\t\t\to_altv (0 TO 1)<=o_altv (1 TO 2); -- Line buffer select\n',
+     b''),
+    (b'\t\t\t\t\to_altv (0)<=o_alt;\n',
+     b''),
+    (b'\t\t\t\t\to_altv (1)<=o_alt;\n',
+     b''),
+    (b'\t\t\t\to_altv (2)<=o_alt;\n',
+     b''),
+    (b'\t\t\to_altxv<=o_altx & o_altxv(1 TO 15);\n\t\t\to_wr<=o_altxv(16) AND ',
+     b'\t\t\to_altx1<=o_altx; o_altx2<=o_altx1;\n\t\t\to_wr<=o_altx2 AND '),
+)
 lwonly = lambda p: re.match(r'sys/(hps_lw_|lw_|hps_ocram_|ocram_)[^/]*$', p) is not None
 for p in sorted(mine - theirs):
     check(lwonly(p), '%s: not in upstream and not an LW-only file' % p)
@@ -488,6 +510,10 @@ for p in sorted(mine & theirs) + ['files.qip']:
         decl = b'\tCONSTANT OHRESC : natural := 4096; -- Output counters, beyond the line buffers\n'
         check(b.count(decl) == 1, '%s: not one OHRESC declaration of 4096' % p)
         b = b.replace(decl, b'').replace(b'OHRESC', b'OHRESH')
+        # the line change (docs/ASCAL_LINE_CHANGE.md): each edit as often as described, then upstream's text
+        for new, old in ASCAL_LINE:
+            check(b.count(new) == 1, '%s: the line change is not as described: %s' % (p, new.split(b'\n')[0].strip().decode()))
+            b = b.replace(new, old)
         check(re.search(rb'OHRES +: natural RANGE 1 TO 4096 :=2304;', u) is not None and
               re.search(rb'FUNCTION ohres_h.*?WHEN OTHERS => RETURN 4096;', u, re.S) is not None,
               '%s: upstream\'s OHRESH is not 4096 at its default OHRES' % p)

@@ -9,6 +9,7 @@
 // window of one to two times the field's lines, 11 a window as wide as the line buffers, 2048). +truth=1: both pictures against the source: kinds 1 and 6 the memory's
 // pixels 1:1 (24 and 32 bits), kind 10 every output frame's lines from one field, nearest neighbour. +skip=N: compare from output frame N on (12;
 // the buffers hold start-up pictures for about 10 frames), +frames=N: over N frames (6, kind 10: 40).
+// +alat=N: ascal_a's memory answers after N clocks whatever the case says, so that a late line shows in ascal_b only.
 // +fbw=W: kinds 1 and 6 with a window of W pixels, see there. +moving=1: the input's picture changes every frame. "flicker": pixels unlike the output frame before.
 `timescale 1ns/1ps
 `default_nettype none
@@ -86,7 +87,9 @@ end
 
 wire [27:0] aa, ba; wire [7:0] an, bn; wire ar, aw, br, bw, ah, bh, av, bv; wire [127:0] awd, bwd, aq, bq;
 wire [7:0] ro[2], go[2], bo[2]; wire hs[2], vs[2], de[2], vbl[2], brd[2]; wire [15:0] ll[2];
-ascal_eq_mem ma(.clk(d_clk), .a(aa), .n(an), .rd(ar), .wr(aw), .hold(ah), .wd(awd), .q(aq), .v(av), .lat(lat), .stall(stall));
+integer alat = -1;
+initial void'($value$plusargs("alat=%d", alat));
+ascal_eq_mem ma(.clk(d_clk), .a(aa), .n(an), .rd(ar), .wr(aw), .hold(ah), .wd(awd), .q(aq), .v(av), .lat(alat >= 0 ? alat : lat), .stall(stall));
 ascal_eq_mem mb(.clk(d_clk), .a(ba), .n(bn), .rd(br), .wr(bw), .hold(bh), .wd(bwd), .q(bq), .v(bv), .lat(lat), .stall(stall));
 `define SC(M, I, U) M U(.i_r(i_r), .i_g(i_g), .i_b(i_b), .i_hs(i_hs), .i_vs(i_vs), .i_fl(i_fl), .i_de(i_de), .i_ce(i_ce), .i_clk(i_clk), \
 	.o_ce(1'b1), .o_clk(o_clk), .o_border(border), .o_fb_ena(fb), .o_fb_hsize(12'(fw)), .o_fb_vsize(12'(fh)), .o_fb_format(6'(fmt)), \

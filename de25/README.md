@@ -107,7 +107,8 @@ The repository is MiSTer's Template core with the DE25 framework beside the DE10
 every DE25 edit to a shared Verilog file is under `` `ifdef MISTER_DE25 ``. The one exception is `sys/ascal.vhd`
 (VHDL, no macros): its output counters run to `OHRESC` (4096), which equals upstream's `OHRESH` at the DE10's `OHRES`
 2304, and `tb/offstate.sh` arm S reads the file as upstream's with `OHRESC` read as `OHRESH` (docs/DE25.md, "Video and
-audio in this version"). Two rules keep the DE10 text: Rule A, the stock DE10 build (no `MISTER_LW*` or
+audio in this version"); and its change from one line to the next is corrected, which arm S knows
+(docs/ASCAL_LINE_CHANGE.md). Two rules keep the DE10 text: Rule A, the stock DE10 build (no `MISTER_LW*` or
 `MISTER_OCRAM*`) is upstream's token stream (`tb/offstate.sh`); Rule B, the DE10 build with the LW/OCRAM macros
 changes only by correctness fixes and guards listed in `tb/de25/de10_same.allow` (`tb/de25/de10_same.sh`; section
 6.3). The DE25 parts live in three places:

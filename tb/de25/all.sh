@@ -6,8 +6,8 @@
 # DID NOT RUN and fails the whole.
 #   quick  every script below the function one(), one line each
 #   full   quick, then the scripts of the last part: the long benches (run_ddr.sh; pclk.sh vadj vadj_SLOW, about 45
-#          minutes each; ascal_ddr.sh, which needs GHDL; ddr_hz.sh, which needs yosys and yosys-abc) and the planted
-#          faults. ascal_ddr.sh ends red for its arm fb-256, a known limit (tb/de25/OWED-ddr.md)
+#          minutes each; ascal_ddr.sh and ascal_mark.sh, which need GHDL; ddr_hz.sh, which needs yosys and yosys-abc)
+#          and the planted faults. ascal_ddr.sh ends red for its arm fb-256, a known limit (tb/de25/OWED-ddr.md)
 # usage: tb/de25/all.sh [quick|full]   (default quick)
 # env:   each script's own (DE25_TB_IMAGE, DE25_TB_OUT, ...); DE25_TB_OUT also names this runner's log directory
 set -u
@@ -74,6 +74,7 @@ if [ "$MODE" = full ]; then
 	one run_ddr tb/de25/run_ddr.sh
 	one pclk_vadj tb/de25/pclk.sh vadj vadj_SLOW
 	one ascal_ddr tb/de25/ascal_ddr.sh
+	one ascal_mark tb/de25/ascal_mark.sh
 	one ddr_hz tb/de25/ddr_hz.sh
 	one top_F tb/de25/top.sh F
 	one run_F tb/de25/run.sh F

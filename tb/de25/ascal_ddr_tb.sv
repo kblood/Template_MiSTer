@@ -13,6 +13,10 @@
 // mode, XRGB8888 1920x1080 at CPU 0xA000_1000, every output pixel checked against it: BAD <lines> <first line>
 // <pixels> in tb.txt) +inp=nes|hd (the core's input: 256x224 at NES timing, or 1920x1080p60) +full=1 (the NES
 // picture across the whole 1920-pixel window) +nframes=N +badlines=N (print the first N wrong lines).
+// For ascal_mark.sh: +fmt=8|16|24|32 +fbw +fbh +stride +fboff the framebuffer (8: a palette), +inw= +inh= the core's picture
+// at NES timing, +il=1 interlaced (+bob=1), +ifmt=0|1|2 its 16, 24 or 32 bits in memory, +ow= +oh= the window it is scaled
+// to, centred (a framebuffer too, which is then not checked against its truth), +dump=1 the last frame in frame.bin.
+// +spk=N +every=K: late reads. tb.txt's MARK and SEL lines: see "The first-pixel mark" and "The line buffer" below.
 // The framebuffer is pre-loaded into the slave's memory (Verilator 5.020's exists() answered 1 for absent keys).
 `timescale 1ns/1ps
 `default_nettype none
@@ -20,9 +24,11 @@
 module ascal_ddr_tb;
 
 localparam [31:0] RAMBASE = 32'h1E00_0000, RAMSIZE = 32'h0080_0000;    // core byte addresses
-localparam [31:0] FB_CPU  = 32'hA000_1000, FB_CORE = FB_CPU - 32'h8000_0000;
+reg  [31:0] FB_CPU = 32'hA000_1000;                                     // +fboff= moves it
+wire [31:0] FB_CORE = FB_CPU - 32'h8000_0000;
 integer FB_W = 1920, FB_H = 1080, FB_STRIDE = 1920 * 4;   // +fbw= +fbh= +stride=
 
+integer fmt = 32, fboff = 0, il = 0, bob = 0, ifmt = 1, ow = 0, oh = 0, dump = 0, fd = 0;
 integer lat = 32, mode = 12, fb = 0, nframes = 3, hd = 0, full = 0;
 reg [8*8-1:0] inp;
 
@@ -37,7 +43,7 @@ reg reset_na = 0, rst = 1;
 
 // ---------------------------------------------------------------- the input picture, static
 reg  [7:0] i_r = 0, i_g = 0, i_b = 0;
-reg        i_hs = 0, i_vs = 0, i_de = 0, i_ce = 0;
+reg        i_hs = 0, i_vs = 0, i_de = 0, i_ce = 0, i_fl = 0;
 integer hx = 0, vy = 0, cediv = 0;
 always @(posedge i_clk) begin
 	if (cediv == 0 && reset_na) begin
@@ -46,13 +52,13 @@ always @(posedge i_clk) begin
 		i_hs <= hx >= in_w + 8 && hx < in_w + 24;
 		i_vs <= vy < 3;
 		if (hx < in_w && vy >= 8 && vy < 8 + in_h) begin
-			i_r <= (hx * 37 + (vy - 8) * 11) % 256;
+			i_r <= (hx * 37 + (vy - 8) * 11 + (i_fl ? 90 : 0)) % 256;
 			i_g <= (hx * hx / 4 + (vy - 8) * 13) % 256;
 			i_b <= (hx * (vy - 8) + hx * 3) % 256;
 		end
 		else begin i_r <= 0; i_g <= 0; i_b <= 0; end
 		hx = hx + 1;
-		if (hx == in_htot) begin hx = 0; vy = vy + 1; if (vy == in_vtot) vy = 0; end
+		if (hx == in_htot) begin hx = 0; vy = vy + 1; if (vy == in_vtot) begin vy = 0; if (il) i_fl <= ~i_fl; end end
 	end
 	else i_ce <= 0;
 	cediv = (cediv + 1) % i_cediv;
@@ -106,7 +112,11 @@ reg  [13:0] fbs14 = 0;
 
 // +direct=1: ascal's Avalon port on a plain in-order Avalon memory (no bridge): never waits, each read burst's
 // words back to back from LAT (+ jitter) cycles after its command, in order; the bridge sees nothing.
-integer direct = 0, jit = 0;
+integer direct = 0, jit = 0, spk = 0, every = 0, spk_i = 0;   // +spk=N: one read in 16, or each +every='th, comes N clocks later still
+function automatic integer spike(input integer x);
+	spk_i = spk_i + 1;
+	spike = spk == 0 ? 0 : every != 0 ? (spk_i % every == 0 ? spk : 0) : $urandom_range(15, 0) == 0 ? spk : 0;
+endfunction
 wire        a_read, a_write;
 reg         d_rvalid = 0;
 reg [127:0] d_rdata = 0;
@@ -116,20 +126,26 @@ wire [127:0] a_rdata = direct ? d_rdata : vbuf_readdata;
 assign vbuf_read  = direct ? 1'b0 : a_read;
 assign vbuf_write = direct ? 1'b0 : a_write;
 
+function automatic [23:0] pal(input [7:0] i);   // the 8-bit framebuffer's palette
+	pal = {i, ~i, 8'(i * 7 + 3)};
+endfunction
+reg [6:0] pal_a = 0;
+always @(posedge d_clk) pal_a <= pal_a + 1'd1;
+
 ascal dut_ascal
 (
-	.i_r(i_r), .i_g(i_g), .i_b(i_b), .i_hs(i_hs), .i_vs(i_vs), .i_fl(1'b0), .i_de(i_de), .i_ce(i_ce), .i_clk(i_clk),
+	.i_r(i_r), .i_g(i_g), .i_b(i_b), .i_hs(i_hs), .i_vs(i_vs), .i_fl(i_fl), .i_de(i_de), .i_ce(i_ce), .i_clk(i_clk),
 	.o_ce(1'b1), .o_clk(o_clk), .o_border(24'd0),
-	.o_fb_ena(fb[0]), .o_fb_hsize(fbw12), .o_fb_vsize(fbh12), .o_fb_format(6'b000110),
+	.o_fb_ena(fb[0]), .o_fb_hsize(fbw12), .o_fb_vsize(fbh12), .o_fb_format(fmt == 8 ? 6'b000011 : fmt == 16 ? 6'b000100 : fmt == 24 ? 6'b000101 : 6'b000110),
 	.o_fb_base(FB_CORE), .o_fb_stride(fbs14),
-	.pal1_clk(1'b0), .pal1_dw(48'd0), .pal1_a(7'd0), .pal1_wr(1'b0), .pal_n(1'b0),
+	.pal1_clk(d_clk), .pal1_dw({pal({pal_a, 1'b1}), pal({pal_a, 1'b0})}), .pal1_a(pal_a), .pal1_wr(1'b1), .pal_n(1'b0),
 	.pal2_clk(1'b0), .pal2_dw(24'd0), .pal2_a(8'd0), .pal2_wr(1'b0),
 	.iauto(1'b1), .himin(12'd0), .himax(12'd0), .vimin(12'd0), .vimax(12'd0),
-	.run(1'b1), .freeze(1'b0), .mode(mode_s), .bob_deint(1'b0),
+	.run(1'b1), .freeze(1'b0), .mode(mode_s), .bob_deint(bob[0]),
 	.htotal(12'd2200), .hsstart(12'd2008), .hsend(12'd2052), .hdisp(12'd1920),
 	.hmin(w_hmin), .hmax(w_hmax),
 	.vtotal(12'd1125), .vsstart(12'd1084), .vsend(12'd1089), .vdisp(12'd1080), .vmin(w_vmin), .vmax(w_vmax),
-	.vrr(1'b0), .vrrmax(12'd0), .swblack(1'b0), .format(2'b01),
+	.vrr(1'b0), .vrrmax(12'd0), .swblack(1'b0), .format(ifmt[1:0]),
 	.poly_clk(d_clk), .poly_dw(poly_dw), .poly_a(poly_a), .poly_wr(poly_wr),
 	.avl_clk(d_clk), .avl_waitrequest(a_wait), .avl_readdata(a_rdata),
 	.avl_readdatavalid(a_rvalid), .reset_na(reset_na),
@@ -183,13 +199,17 @@ reg [34:0] aw_a [$];
 integer wbeat = 0, rbeat = 0;
 
 function automatic [255:0] fb_pix(input [34:0] beat);   // the framebuffer's content: 8 XRGB pixels a beat
-	integer k;
-	reg [31:0] off, x, y;
+	integer k, bpp;
+	reg [31:0] off, x, y, v;
+	reg [7:0] r, g, b;
 	begin
-		for (k = 0; k < 8; k = k + 1) begin
-			off = {beat, 5'd0} + k * 4 - (FB_CPU);
-			y = off / FB_STRIDE; x = (off % FB_STRIDE) / 4;
-			fb_pix[k*32 +: 32] = {8'h00, 8'((x * 7 + y * 3)), 8'((x ^ y)), 8'((x + y * 5))};
+		bpp = fmt / 8;
+		for (k = 0; k < 32; k = k + 1) begin
+			off = {beat, 5'd0} + k - FB_CPU;
+			y = off / FB_STRIDE; x = (off % FB_STRIDE) / bpp;
+			r = 8'(x + y * 5); g = 8'(x ^ y); b = 8'(x * 7 + y * 3);
+			v = fmt == 8 ? {24'd0, r} : fmt == 16 ? {16'd0, b[7:3], g[7:2], r[7:3]} : {8'h00, b, g, r};
+			fb_pix[k*8 +: 8] = 8'(v >> (8 * ((off % FB_STRIDE) % bpp)));
 		end
 	end
 endfunction
@@ -197,7 +217,7 @@ endfunction
 always @(posedge d_clk) begin
 	now <= now + 1;
 	if (m_awvalid) aw_a.push_back(m_awaddr[39:5]);
-	if (m_arvalid) begin ar_t.push_back(now + lat + (jit ? $urandom_range(jit, 0) : 0)); ar_a.push_back(m_araddr[39:5]); ar_n.push_back(m_arlen + 1); end
+	if (m_arvalid) begin ar_t.push_back(now + lat + (jit ? $urandom_range(jit, 0) : 0) + spike(0)); ar_a.push_back(m_araddr[39:5]); ar_n.push_back(m_arlen + 1); end
 	if (m_wvalid) begin : w
 		reg [34:0] a;
 		reg [255:0] v;
@@ -245,7 +265,7 @@ always @(posedge d_clk) if (direct) begin : avd
 	reg [255:0] v;
 	reg [27:0] wa;
 	integer k;
-	if (a_read) begin dq_t.push_back(now + lat + (jit ? $urandom_range(jit, 0) : 0)); dq_a.push_back(vbuf_address); dq_n.push_back(vbuf_burstcount); end
+	if (a_read) begin dq_t.push_back(now + lat + (jit ? $urandom_range(jit, 0) : 0) + spike(0)); dq_a.push_back(vbuf_address); dq_n.push_back(vbuf_burstcount); end
 	if (a_write) begin
 		if (dwleft == 0) begin dwa = vbuf_address; dwleft = vbuf_burstcount; end
 		b = ({4'd0, dwa} + 32'h0800_0000) >> 1;   // 16-byte word -> CPU 32-byte beat
@@ -283,12 +303,15 @@ always @(posedge o_clk) begin
 		if (meas) nde = nde + 1;
 	end
 	// the framebuffer arms' ground truth: pixel (x, y) of the picture is fb_pix's (R byte 0, G byte 1, B byte 2)
+	if (dump && meas && o_de) $fwrite(fd, "%c%c%c", o_r, o_g, o_b);
 	if (fb && meas && o_de) begin
 		if (fx >= w_hmin && fx <= w_hmax && fy >= w_vmin && fy <= w_vmax) begin
 			ex = fx - w_hmin; ey = fy - w_vmin; want = {8'(ex + ey * 5), 8'(ex ^ ey), 8'(ex * 7 + ey * 3)};
+			if (fmt == 8) want = pal(want[23:16]);
+			if (fmt == 16) want = {want[23:19], want[23:21], want[15:10], want[15:14], want[7:3], want[7:5]};
 		end
 		else want = 24'd0;
-		if ({o_r, o_g, o_b} !== want) begin
+		if (ow == 0 && {o_r, o_g, o_b} !== want) begin
 			if (!lbad && dbg_bad > 0) begin dbg_bad = dbg_bad - 1;
 				$display("bad y %0d x %0d got %h want %h", fy, fx, {o_r, o_g, o_b}, want); end
 			lbad = 1; npx = npx + 1;
@@ -357,6 +380,60 @@ task automatic chk(input [27:0] a, input [7:0] n, input rd);
 	end
 endtask
 
+// The first-pixel mark (ascal's o_first): o_sh6 moves a pixel into the interpolator, the first one of a line with the mark
+// set. ln numbers the lines where the copy turns to the next one (o_firsts rises) and goes down the pixels' own six
+// stages beside them. Every line: the mark is there at its first pixel and at no other; mk_e and mk_l are the clocks
+// from the last pixel of the line before to the mark, and from the mark to the first pixel, the least of the run.
+integer mk_n = 0, mk_bad = 0, mk_e = 9999, mk_l = 9999, mk_told = 0;
+integer t_o = 0, t_last = -1, t_mark = -1;
+reg  [15:0] ln = 0, l1 = 0, l2 = 0, l3 = 0, l4 = 0, l5 = 0, l6 = 0, lcur = 0;
+reg         pf = 0, pm = 0;
+wire [15:0] ln_now = ln + (dut_ascal.o_firsts && !pf);
+always @(posedge o_clk) begin
+	t_o = t_o + 1;
+	if (dut_ascal.o_first && !pm) t_mark = t_o;
+	if (dut_ascal.o_sh6) begin
+		if (l6 != lcur) begin
+			mk_n = mk_n + 1;
+			if (!dut_ascal.o_first) begin mk_bad = mk_bad + 1; mark("a line's first pixel without the mark"); end
+			else begin
+				if (t_last >= 0 && t_mark - t_last < mk_e) mk_e = t_mark - t_last;
+				if (t_o - t_mark < mk_l) mk_l = t_o - t_mark;
+			end
+			lcur = l6;
+		end
+		else if (dut_ascal.o_first) begin mk_bad = mk_bad + 1; mark("the mark at a pixel that is not its line's first"); end
+		t_last = t_o;
+	end
+	pm = dut_ascal.o_first && !dut_ascal.o_sh6; pf = dut_ascal.o_firsts;
+	l6 = l5; l5 = l4; l4 = l3; l3 = l2; l2 = l1; l1 = ln_now; ln = ln_now;
+end
+task automatic mark(input [8*48-1:0] s);
+	if (mk_told < 3) begin mk_told = mk_told + 1; $display("mark: %0s (frame %0d line %0d)", s, frame, line); end
+endtask
+
+// The line buffer a pixel is written to (o_wr) must be the one its burst was read for: o_alt when the read went out,
+// queued, taken when the burst's copy begins, and carried beside the pixel's stages (o_copyv(0) to (16), then o_wr).
+integer sl_n = 0, sl_bad = 0;
+reg  [3:0] sl_q [$];
+reg  [3:0] sl_cur = 0, sl [1:18];
+reg        sl_rd = 0, sl_go = 0;
+always @(posedge o_clk) begin
+	if (dut_ascal.o_read_pre != sl_rd) sl_q.push_back(sl_alt);
+	sl_rd = dut_ascal.o_read_pre;
+	if (dut_ascal.o_wr != 0) begin
+		sl_n = sl_n + 1;
+		if (dut_ascal.o_wr != sl[18]) begin sl_bad = sl_bad + 1; if (sl_bad <= 3) $display("select: frame %0d line %0d: %b, the burst's %b", frame, line, dut_ascal.o_wr, sl[18]); end
+	end
+	for (int k = 18; k > 1; k = k - 1) sl[k] = sl[k - 1];
+	if (dut_ascal.o_copy != 0 && !sl_go && sl_q.size() > 0) sl_cur = sl_q.pop_front();
+	sl_go = dut_ascal.o_copy != 0;
+	if (dut_ascal.o_vsfall) sl_q.delete();
+	sl[1] = sl_cur;
+	sl_alt = dut_ascal.o_alt;
+end
+reg [3:0] sl_alt = 0;
+
 integer ft;
 task automatic finish_run;
 	real secs;
@@ -366,7 +443,9 @@ task automatic finish_run;
 		$fdisplay(ft, "R %0d %0d W %0d %0d MBr %0.1f MBw %0.1f INF %0d %0d BUSY %0.1f LAT %0d OOR %0d RERR %0d OOB %0d DE %0d NZ %0d BAD %0d %0d %0d",
 		          rb, rw, wb, ww, rw * 16 / secs / 1.0e6, ww * 16 / secs / 1.0e6, max_b, max_owed,
 		          100.0 * owed_c / (mcyc ? mcyc : 1), worst, oor, ddr_rerr, ddr_oob, nde, nz, nbad, first_bad, npx);
-		$fclose(ft); $fclose(fl);
+		$fdisplay(ft, "MARK lines %0d bad %0d after-old %0d before-new %0d", mk_n, mk_bad, mk_e, mk_l);
+		$fdisplay(ft, "SEL pixels %0d bad %0d", sl_n, sl_bad);
+		$fclose(ft); $fclose(fl); if (dump) $fclose(fd);
 		$display("ascal_ddr: done at %0t (frame %0d)", $time, frame);
 		$finish;
 	end
@@ -381,24 +460,38 @@ initial begin
 	if (!$value$plusargs("full=%d", full)) full = 0;
 	if (!$value$plusargs("direct=%d", direct)) direct = 0;
 	if (!$value$plusargs("jit=%d", jit)) jit = 0;
+	if (!$value$plusargs("spk=%d", spk)) spk = 0;
+	if (!$value$plusargs("every=%d", every)) every = 0;
 	if (!$value$plusargs("badlines=%d", dbg_bad)) dbg_bad = 0;
 	if (!$value$plusargs("fbw=%d", FB_W)) FB_W = 1920;
 	if (!$value$plusargs("fbh=%d", FB_H)) FB_H = 1080;
-	if (!$value$plusargs("stride=%d", FB_STRIDE)) FB_STRIDE = FB_W * 4;
+	if (!$value$plusargs("fmt=%d", fmt)) fmt = 32;
+	if ($value$plusargs("fboff=%d", fboff)) FB_CPU = FB_CPU + fboff;
+	if (!$value$plusargs("stride=%d", FB_STRIDE)) FB_STRIDE = FB_W * (fmt / 8);
 	fbw12 = FB_W; fbh12 = FB_H; fbs14 = FB_STRIDE;
 	if (inp == "hd" || full) begin w_hmin = 0; w_hmax = 1919; end
 	if (fb) begin
 		w_hmin = (1920 - FB_W) / 2; w_hmax = w_hmin + FB_W - 1; w_vmin = (1080 - FB_H) / 2; w_vmax = w_vmin + FB_H - 1;
 	end
+	if (!$value$plusargs("inw=%d", in_w)) in_w = 256;
+	if (!$value$plusargs("inh=%d", in_h)) in_h = 224;
+	if (!$value$plusargs("il=%d", il)) il = 0;
+	if (!$value$plusargs("bob=%d", bob)) bob = 0;
+	if (!$value$plusargs("ifmt=%d", ifmt)) ifmt = 1;
+	if (!$value$plusargs("dump=%d", dump)) dump = 0;
+	if (in_w > 256) begin in_htot = in_w * 341 / 256; i_half_ps = 46560 * 256 / in_w; end
+	if ($value$plusargs("ow=%d", ow)) begin w_hmin = (1920 - ow) / 2; w_hmax = w_hmin + ow - 1; end
+	if ($value$plusargs("oh=%d", oh)) begin w_vmin = (1080 - oh) / 2; w_vmax = w_vmin + oh - 1; end
 	if (inp == "hd") begin
 		hd = 1; in_w = 1920; in_h = 1080; in_htot = 2200; in_vtot = 1125; i_half_ps = 3367; i_cediv = 1;
 	end
 	mode_s = mode[4:0];
 	if (fb) begin : preload   // the framebuffer's picture, in place before the scaler reads it
 		reg [34:0] b;
-		for (b = FB_CPU >> 5; b < (FB_CPU + FB_STRIDE * FB_H) >> 5; b = b + 1) mem[b] = fb_pix(b);
+		for (b = FB_CPU >> 5; b < (FB_CPU + FB_STRIDE * FB_H + 31) >> 5; b = b + 1) mem[b] = fb_pix(b);
 	end
 	fl = $fopen("lines.txt", "w");
+	if (dump) fd = $fopen("frame.bin", "wb");
 	#200 rst = 0;
 	#2000 reset_na = 1;
 	#200_000_000 $display("FAIL ascal_ddr: timeout"); $finish;
