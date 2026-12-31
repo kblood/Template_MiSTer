@@ -35,4 +35,39 @@ assign SDRAM_CLK = clk;
 
 endmodule
 
+// SDRAM2_CLK (MISTER_DUAL_SDRAM): `clk`, the controller's, inverted by a DDR register in the pin beside the data's, so that
+// both leave from one clock tree. `pin_oe` releases the controller's other pins too (docs/DE25.md, "A second SDRAM bus")
+module de25_sdram2_clk
+(
+	input  wire clk,
+	input  wire en,          // SDRAM2_EN, synchronised to clk
+	output wire pin_oe,
+	output wire SDRAM_CLK
+);
+
+(* preserve, dont_merge *) reg sdr2_pin_oe = 1'b0;   // de25/de25_sdram2.sdc knows it by this name
+always @(posedge clk) sdr2_pin_oe <= en;
+assign pin_oe = sdr2_pin_oe;
+
+// Agilex 5's cell sends datainlo while clk is 1, datainhi while it is 0: altddio_out's names the other way round (docs/DE25.md)
+wire q;
+tennm_ph2_ddio_out #(.mode("MODE_DDR"), .asclr_ena("ASCLR_ENA_NONE"), .sclr_ena("SCLR_ENA_NONE")) ddio(.clk(clk), .ena(1'b1),
+	.areset(1'b1), .sreset(1'b0), .datainlo(1'b0), .datainhi(1'b1), .dataout(q));
+assign SDRAM_CLK = sdr2_pin_oe ? q : 1'bZ;
+
+endmodule
+
+`ifndef ALTERA_RESERVED_QIS
+// the cell for simulation, its halves as Altera's GPIO IP for this family has them
+module tennm_ph2_ddio_out #(parameter mode = "", asclr_ena = "", sclr_ena = "")
+(
+	input  wire clk, ena, areset, sreset, datainlo, datainhi,
+	output wire dataout
+);
+reg lo = 1'b0, hi = 1'b0;
+always @(posedge clk) if (ena) begin lo <= datainlo; hi <= datainhi; end
+assign dataout = clk ? lo : hi;
+endmodule
+`endif
+
 `default_nettype wire
