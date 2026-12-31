@@ -34,7 +34,7 @@
 #         tiers, with MISTER_DE25_UP (pll_up and emu's two ports), with MISTER_DUAL_SDRAM, with the clock-rate block, with the disk
 #         lane, with every lane at once (lanes), and lint only (no top_tb run has them), each on
 #         the video macro: MISTER_DE25_DDRAM2 alone, with _CPU, with _FB (de25_lp4b and its parts on
-#         tb/de25/lp4b_emif_stub.sv), MISTER_DE25_LP4B_PROBE, MISTER_FB, MISTER_DE25_FB_LONG_BURST, MISTER_DE25_FULL_HRES: any %Error, and any
+#         tb/de25/lp4b_emif_stub.sv), MISTER_DE25_LP4B_PROBE, MISTER_FB, MISTER_DE25_FB_LONG_BURST, MISTER_DE25_PCLK_DIAG, MISTER_DE25_FULL_HRES: any %Error, and any
 #         implicit net (%Warning-IMPLICIT), in any file is a FAILURE; so is an Icarus implicit-net warning
 #   legacy  compile only: Icarus elaborates video_mixer (GAMMA and HALF_DEPTH 0 and 1: gamma_corr, scandoubler,
 #         Hq2x), video_freak and video_freezer with MISTER_DE25, the DE25 branches no Quartus build has elaborated;
@@ -478,7 +478,7 @@ DE25_TB_INNER=1 sh tb/de25/same16754.sh || fail=1
 
 if command -v verilator >/dev/null; then
 	vsl=$(echo "$VSRC" | sed "s|$O/osd_tb.v|sys/osd.v|")
-	for v in plain uart video rates ocram disk diskonly lanes up dual ddram2 ddram2cpu ddram2fb ddrll ddrllfb ddrllfast lp4bprobe fb fblong fullhres; do
+	for v in plain uart video rates ocram disk diskonly lanes up dual ddram2 ddram2cpu ddram2fb ddrll ddrllfb ddrllfast lp4bprobe fb fblong diag fullhres; do
 		case $v in
 			plain) vd=; vs=;;
 			uart) vd=-DMISTER_DE25_UART=1; vs=sys/de25/de25_uart.sv;;
@@ -502,6 +502,7 @@ if command -v verilator >/dev/null; then
 			           vs="$vsl sys/de25/de25_lp4b_probe.sv sys/de25/de25_h2f_ram.sv tb/de25/lp4b_emif_stub.sv";;
 			fb) vd="$VIDEO -DMISTER_FB=1"; vs=$vsl;;
 			fblong) vd="$VIDEO -DMISTER_DE25_FB_LONG_BURST=1"; vs=$vsl;;
+			diag) vd="$VIDEO -DMISTER_DE25_PCLK_DIAG=1"; vs=$vsl;;
 			fullhres) vd="$VIDEO -DMISTER_DE25_FULL_HRES=1"; vs=$vsl;;
 		esac
 		# shellcheck disable=SC2086

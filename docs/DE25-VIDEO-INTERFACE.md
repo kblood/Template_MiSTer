@@ -340,6 +340,14 @@ monitor (VALID exactly when this gate and the previous one are clear of a hold a
 `pclk.sh pclk_HOLD` (MLG 10; VALID 0 through a mode change and a 30 us `pix_locked` drop, then valid again with
 MCOUNT 10240 ±2 after the gate across the hold and two clean gates).
 
+**The raw words** of the Si5332 part are for debugging and answer only in a build with `MISTER_DE25_PCLK_DIAG` (off by default):
+2, 4 to 10, 12 to 24, 29, 31 and 35 to 37, the master's raw status and line levels, transaction and error counts, the bytes of the
+last transaction, the trim in hand and the clock's error in ppb. Without the macro they read 0, as the table says, and what only they
+show is not built. Everything in the two tables stays, MCTL, MSTAT and MCOUNT among it, and so do the trim, the guards and the
+read-back of each write: `tb/de25/pclk_diag.sh` proves the module equal in every state but for those words. A bug report from a normal
+build says whether the chip is there, why a trim stopped and what the pixel clock is; which bus transaction failed and how needs a run
+of the core built with the macro. Releases built before the macro existed have the words.
+
 ## 8. Live changes and what the host sees
 
 - **A new mode** (a frame with new M/N/C): the loop stops, the goal returns to nominal, `pll_pix` is rewritten

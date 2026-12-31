@@ -549,6 +549,7 @@ always @(*) begin
 	case (rword)
 		6'd0:  rdata = MAGIC;
 		6'd1:  rdata = {VER, N[7:0], 16'd0};
+`ifdef MISTER_DE25_PCLK_DIAG   // the raw words, for debugging: without the macro they read 0, and synthesis drops what only they show
 		6'd2:  rdata = cmd;
 		6'd4:  rdata = {30'd0, arm_t, armed};
 		6'd5:  rdata = status;
@@ -557,27 +558,40 @@ always @(*) begin
 		6'd8:  rdata = CLK_HZ / (4 * QF);
 		6'd9:  rdata = CLK_HZ / (4 * QS);
 		6'd10: rdata = {13'd0, cs, 4'd0, ts, 4'd0, sda_oe, scl_oe, sda_s, scl_s};
+`endif
 		6'd11: rdata = {id_done, id_ok, id_run, 6'd0, ID_SL, 1'b0, id_bad, 5'd0, id_i};
+`ifdef MISTER_DE25_PCLK_DIAG
 		6'd16, 6'd17, 6'd18, 6'd19:
 		       rdata = {rbuf[{rword[1:0], 2'd3}], rbuf[{rword[1:0], 2'd2}], rbuf[{rword[1:0], 2'd1}], rbuf[{rword[1:0], 2'd0}]};
 		6'd20, 6'd21, 6'd22, 6'd23:
 		       rdata = {wbuf[{rword[1:0], 2'd3}], wbuf[{rword[1:0], 2'd2}], wbuf[{rword[1:0], 2'd1}], wbuf[{rword[1:0], 2'd0}]};
+`endif
 		default:
+`ifndef MISTER_DE25_PCLK_DIAG
+			if (TRIM != 0) case (rword)
+`else
 			if (rword[5:2] == 4'd3 && {28'd0, rword[1:0]} < N) rdata = {8'd0, wlp[24 * rword[1:0] +: 24]};
 			else if (TRIM != 0) case (rword)
 				6'd24: rdata = trim;
+`endif
 				6'd26: rdata = tstat;
 				6'd27: rdata = {pl_done, pl_ok, 8'd0, pl_nbad, pl_fval, pl_frg};
 				6'd28: rdata = {1'b0, l_i, l_d == 15'd1, l_r};
+`ifdef MISTER_DE25_PCLK_DIAG
 				6'd29: rdata = {1'b0, t_i, 1'b0, t_r};
+`endif
 				6'd30: rdata = {n_trim, n_flip};
+`ifdef MISTER_DE25_PCLK_DIAG
 				6'd31: rdata = {n_int, 1'b0, l_d};
+`endif
 				6'd32: rdata = {27'd0, m_lg};
 				6'd33: rdata = {9'd0, m_valid, m_alive, m_lgm, m_seq};
 				6'd34: rdata = m_n;
+`ifdef MISTER_DE25_PCLK_DIAG
 				6'd35: rdata = 32'd1 << m_lgm;
 				6'd36: rdata = m_diff;
 				6'd37: rdata = m_ppb;
+`endif
 				6'd38: rdata = {21'd0, lk_seen, 1'b0, lk_lost, 1'b0, lk_s};
 				6'd39: rdata = {1'b0, gl_i, HOST == 0 && goal_v && !off, gl_r};
 				6'd40: rdata = {26'd0, at_goal, gl_ok, usable, present, 1'b0, off};

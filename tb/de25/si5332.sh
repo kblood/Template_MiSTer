@@ -17,7 +17,7 @@ SCS=${*:-TRIM SC_WIN SC_STEP SC_KEY SC_PLAN_BAD SC_RESTORE SC_RESTORE_A SC_RB_BA
 fail=0
 tb=i2c_trim_tb
 for sc in $SCS; do
-	if ! iverilog -g2012 -Wimplicit -DMISTER_LW=1 -DMISTER_DE25=1 -D"$sc"=1 -DBOARD_MEMH="\"$O/board.memh\"" \
+	if ! iverilog -g2012 -Wimplicit -DMISTER_LW=1 -DMISTER_DE25=1 -DMISTER_DE25_PCLK_DIAG=1 -D"$sc"=1 -DBOARD_MEMH="\"$O/board.memh\"" \
 		-I sys/de25 -o "$O/$sc.vvp" -s $tb \
 		tb/de25/si5332/$tb.sv tb/de25/si5332/si5332_model.sv tb/de25/si5332/i2c_slave_model.sv sys/de25/de25_i2c_host.sv \
 		sys/de25/de25_i2c_guard.sv sys/de25/de25_i2c_tguard.sv sys/de25/de25_fcount.sv sys/lw_cdc.sv > "$O/$sc.err" 2>&1; then

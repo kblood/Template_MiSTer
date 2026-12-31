@@ -118,13 +118,20 @@ reg        tmo = 1'b0, vfail = 1'b0;
 // the limits, on q_* (taken a cycle before they are used)
 wire [3:0]  fld = {q_c[16] ? 1'b0 : (q_c[15:8] == 0 || q_c[7:0] == 0), q_n[16] ? 1'b0 : (q_n[15:8] == 0 || q_n[7:0] == 0),
                    q_m[16] | q_m[15:8] == 0 | q_m[7:0] == 0, 1'b0};
-wire [40:0] refm = q_mt * REF_KHZ;
+// Common factors taken out (for REF_KHZ 50000, FMAX_KHZ 148500), so shifts and adds do and one multiplier (N x C) stays.
+// In kHz: the phase detector >= 10000, the VCO 600000 to 3200000, the output <= FMAX_KHZ.
+wire [17:0] q_nc  = q_nt * q_ct;
 wire        r_m   = q_mt < 9'd4 || q_mt > 9'd320;
-wire        r_n   = q_nt == 9'd0 || q_nt * 41'd10000 > REF_KHZ;          // the phase detector >= 10 MHz
+wire        r_n   = q_nt == 9'd0 || q_nt > 9'd5;                          // 10000 N > 50000
 wire        r_c   = q_ct == 9'd0 || q_ct > 9'd510;
-wire        r_vlo = refm < q_nt * 41'd600000;
-wire        r_vhi = refm > q_nt * 41'd3200000;
-wire        r_fmx = refm > q_nt * q_ct * FMAX_KHZ;
+wire        r_vlo = q_mt < {1'b0, q_nt, 3'd0} + {q_nt, 2'd0};             // M < 12 N
+wire        r_vhi = q_mt > {q_nt, 6'd0};                                  // M > 64 N
+wire        r_fmx = {q_mt, 6'd0} + {q_mt, 5'd0} + {q_mt, 2'd0} > {1'b0, q_nc, 8'd0} + {q_nc, 5'd0} + {q_nc, 3'd0} + q_nc;   // 100 M > 297 N C
+wire [32:0] n_e9  = q_nt[2:0] == 3'd1 ? 33'd1000000000 : q_nt[2:0] == 3'd2 ? 33'd2000000000 : q_nt[2:0] == 3'd3 ? 33'd3000000000 :
+                    q_nt[2:0] == 3'd4 ? 33'd4000000000 : 33'd5000000000;  // N is 1 to 5 where it is read
+generate if (REF_KHZ != 50000 || FMAX_KHZ != 148500) begin : g_ref
+	de25_pll_seq_needs_REF_KHZ_50000_and_FMAX_KHZ_148500 ref_guard();
+end endgenerate
 
 // the phase's division: num / (N x 10^9), 12 quotient bits, rounded up
 reg  [63:0] dnum = 64'd0, dden = 64'd0;
@@ -238,7 +245,7 @@ always @(posedge clk) begin
 					state <= S_IDLE;
 				end
 				else begin
-					dnum <= KPH * q_mt; dden <= {32'd0, 23'd0, q_nt} * 64'd1000000000 << 11; dk <= 4'd11; steps <= 12'd0;
+					dnum <= KPH * q_mt; dden <= {20'd0, n_e9, 11'd0}; dk <= 4'd11; steps <= 12'd0;
 					state <= S_DIV;
 				end
 			S_DIV: begin

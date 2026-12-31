@@ -46,6 +46,8 @@ set_global_assignment -name VERILOG_MACRO "MISTER_DE25_SI5332=1"
 #set_global_assignment -name VERILOG_MACRO "MISTER_DE25_FULL_HRES=1"
 # the scaler's bursts 2048 bytes long, not 256: for a program with a 1920x1080 host framebuffer (docs/DE25.md)
 #set_global_assignment -name VERILOG_MACRO "MISTER_DE25_FB_LONG_BURST=1"
+# the clock chip's raw bus status, counts and last bytes on the pixel clock's page, for debugging (docs/DE25-VIDEO-INTERFACE.md, section 7)
+#set_global_assignment -name VERILOG_MACRO "MISTER_DE25_PCLK_DIAG=1"
 # MISTER_DUAL_SDRAM (a MiSTer SDRAM module on JP2): the last lines of this file. MISTER_OCRAM* (the OCRAM mailbox, docs/DE25.md) needs MISTER_DE25_VIDEO.
 # The disk lane (docs/DE25-DISK.md, no released Main serves it): uncomment the pair. The Template then copies slot 0 to slot 1.
 #set_global_assignment -name VERILOG_MACRO "MISTER_OCRAM=1"
