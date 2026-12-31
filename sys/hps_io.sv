@@ -681,6 +681,9 @@ end
 /////////////////////////////////////////////////////////
 
 wire [15:0] vc_dout;
+`ifdef MISTER_DE25
+reg         vc_hold_lwx = 0;   // command 0x23 is on: its words from clk_100 stand still while the host reads them
+`endif
 video_calc video_calc
 (
 	.clk_100(HPS_BUS[43]),
@@ -695,6 +698,9 @@ video_calc video_calc
 	.new_vmode(new_vmode),
 	.video_rotated(video_rotated),
 
+`ifdef MISTER_DE25
+	.rd_hold(vc_hold_lwx),
+`endif
 	.par_num(byte_cnt[4:0]),
 	.dout(vc_dout)
 );
@@ -735,6 +741,12 @@ reg [MAX_W:0] byte_cnt;
 `endif
 reg   [3:0] sdn_ack;
 wire [15:0] disk = 16'd1 << io_din[11:8];
+`ifdef MISTER_DE25
+always @(posedge clk_sys) begin
+	if(~io_enable) vc_hold_lwx <= 0;
+	else if(io_strobe & ~|byte_cnt) vc_hold_lwx <= io_din == 16'h0023;
+end
+`endif
 
 `ifdef MISTER_LW
 `ifdef MISTER_LW_SECTOR_SLOT
@@ -1629,6 +1641,9 @@ module video_calc
 	input new_vmode,
 	input video_rotated,
 
+`ifdef MISTER_DE25
+	input             rd_hold,
+`endif
 	input       [4:0] par_num,
 	output reg [15:0] dout
 );
@@ -1754,6 +1769,9 @@ reg [31:0] vid_vtime = 0;
 reg [31:0] vid_pix = 0;
 
 `ifdef MISTER_DE25
+// clk_100's results are read on clk_sys, two words each: no new result while the host reads
+wire vid_hold;
+lw_sync vid_hold_sync(.clk(clk_100), .d(rd_hold), .q(vid_hold));
 // MISTER_DE25: as de25_vid_calc, for this block's calch.
 if (1) begin : de25_vid_time
 reg calch = 0;
@@ -1775,8 +1793,15 @@ always @(posedge clk_100) begin
 	htime <= htime + 1'd1;
 
 	if(~old_vs2 & old_vs) begin
+`ifdef MISTER_DE25
+		if(!vid_hold) begin
+			vid_pix <= hcnt;
+			vid_vtime <= vtime;
+		end
+`else
 		vid_pix <= hcnt;
 		vid_vtime <= vtime;
+`endif
 		vtime <= 0;
 		hcnt <= 0;
 	end
@@ -1784,6 +1809,9 @@ always @(posedge clk_100) begin
 	if(old_vs2 & ~old_vs) calch <= 1;
 
 	if(~old_hs2 & old_hs) begin
+`ifdef MISTER_DE25
+		if(!vid_hold)
+`endif
 		vid_htime <= htime;
 		htime <= 0;
 	end
@@ -1809,6 +1837,9 @@ always @(posedge clk_100) begin
 	vtime <= vtime + 1'd1;
 
 	if(~old_vs2 & old_vs) begin
+`ifdef MISTER_DE25
+		if(!vid_hold)
+`endif
 		vid_vtime_hdmi <= vtime;
 		vtime <= 0;
 	end
