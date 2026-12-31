@@ -396,8 +396,8 @@ its PLL's reference), and the key debouncer (a sample every 100,002 cycles, `btn
   uses `[0x9E00_0000, 0x9F80_0000)` (three buffers; `tb/de25/ascal_ddr_tb.sv` and the top bench's F2SDRAM model
   assert every write inside it). A larger `RAMSIZE` needs that much more of BR's `mister-scaler` region below
   `0xA000_0000`: 3 x `RAMSIZE` from `0x9E00_0000` must stay below the framebuffer and inside `ddr_axi4`'s window.
-  `N_BURST` is `sys_top_de25`'s one parameter `ASCAL_BURST`, as upstream's text sets it: 2048 under `MENU_CORE`,
-  256 otherwise (the measurement: `tb/de25/ascal_ddr.sh`).
+  `N_BURST` is `sys_top_de25`'s one parameter `ASCAL_BURST`, as upstream's text sets it: 2048 under `MENU_CORE`
+  or `MISTER_DE25_FB_LONG_BURST`, 256 otherwise (the measurement: `tb/de25/ascal_ddr.sh`).
 - The scan-out block is the framebuffer's only writer: command 0x2F is accepted and ignored (its `LFB_*` reach emu,
   never `ascal`); the PLL words of 0x20 go to `de25_pclk`, which reconfigures `pll_pix` (docs/DE25-VIDEO-INTERFACE.md),
   and there is no direct video. `CTRL`, `BASE` (CPU

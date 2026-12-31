@@ -27,6 +27,9 @@
 // Each LW task fails the bench if its response takes more than MAX_CYC bridge cycles: no access may wait on the
 // core's clock, so every response comes in a few fixed cycles (lat_max records the worst seen).
 
+`ifndef DE25_TB_BURST
+`define DE25_TB_BURST 256   // ascal's N_BURST in this build
+`endif
 module hps_subsys
 (
 	output wire [0:0]     emif_hps_emif_mem_0_mem_cs,
@@ -314,7 +317,7 @@ assign f2sdram_ruser = '0;
 // [fb_lo, fb_lo + fb_stride * fb_h) is XRGB 0x00336699 on even framebuffer lines and 0x00112233 on odd ones, and
 // every other word 0. Writes are counted and dropped. The counters and address bounds are the bench's evidence:
 // every AR and AW is classified as scratch (ascal's region, CPU [0x9E00_0000, 0x9F80_0000)), framebuffer
-// ([fb_lo, fb_lo + fb_stride * (fb_h + 1) + 256): ascal reads up to one line and one burst past a frame; the same
+// ([fb_lo, fb_lo + fb_stride * (fb_h + 1) + FB_PAST): ascal reads up to one line and one burst past a frame; the same
 // span at fb_alt too while the bench moves BASE, as the frame in flight still reads the old one), or other.
 localparam integer F2S_LAT = 8;
 reg [39:0] fb_lo = 40'h00_A000_1000;
@@ -352,6 +355,9 @@ endfunction
 reg [255:0] scr_mem [0:6143];
 integer     scr_k;
 initial for (scr_k = 0; scr_k < 6144; scr_k = scr_k + 1) scr_mem[scr_k] = 256'd0;
+// With 2048-byte bursts a line of the bench's small mode is shorter than its fetch: ascal falls behind and reads on past
+// the frame (sys/de25/de25_fb_scan.sv, "The bound holds while ascal keeps up"). A page more is let through there.
+localparam FB_PAST = `DE25_TB_BURST + (`DE25_TB_BURST > 256 ? 4096 : 0);
 function automatic integer scr_ix(input [39:0] a);   // -1: outside the modelled part
 	reg [39:0] o;
 	begin
@@ -370,8 +376,8 @@ function automatic [255:0] f2s_rd(input [39:0] a);
 endfunction
 function automatic integer f2s_class(input [39:0] a);   // 0 scratch, 1 framebuffer, 2 other
 	if (a >= 40'h00_9E00_0000 && a < 40'h00_9F80_0000) f2s_class = 0;
-	else if (a >= fb_lo && a < fb_lo + fb_stride * (fb_h + 1) + 256) f2s_class = 1;
-	else if (fb_alt != 0 && a >= fb_alt && a < fb_alt + fb_stride * (fb_h + 1) + 256) f2s_class = 1;
+	else if (a >= fb_lo && a < fb_lo + fb_stride * (fb_h + 1) + FB_PAST) f2s_class = 1;
+	else if (fb_alt != 0 && a >= fb_alt && a < fb_alt + fb_stride * (fb_h + 1) + FB_PAST) f2s_class = 1;
 	else f2s_class = 2;
 endfunction
 always @(posedge f2sdram_clk_clk) begin

@@ -53,6 +53,9 @@
 //      the reboot is taken after; the master does not restart with RUN left high; a hello after the second release
 // Every LW access must be answered within the BFM's bound (no access waits on the core's clock).
 // Parameters: BR_HALF_PS (the bridge clock CLOCK2_50, BF23: 10000 = 50 MHz, 5000 = 100 MHz).
+`ifndef DE25_TB_BURST
+`define DE25_TB_BURST 256   // ascal's N_BURST in this build (hps_subsys_bfm.sv too)
+`endif
 
 module top_tb;
 
@@ -238,6 +241,7 @@ initial begin
 	force dut.sys_top.emu.hps_io.EXT_BUS[32] = 1'b0;
 end
 
+localparam [31:0] TOPB = 32'hC000_0000 - 9 * 256 - `DE25_TB_BURST;   // the highest BASE of a 16x8 frame at stride 256
 localparam [28:0] FB = 29'h1_2000, CAPS = 29'h1_0008, SAVE = 29'h1_0024;
 localparam [28:0] SH = 29'h1_0000, STAT = 29'h1_000C, FCTRL = 29'h1_0014, TICKS = 29'h1_0018, GPO = 29'h1_0100, GPI = 29'h1_0104, STATUS = 29'h1_0108, PSTAT = 29'h1_0114,
                   PMAGIC = 29'h1_011C, WIN = 29'h4_0000;
@@ -626,7 +630,7 @@ task automatic video_path;
 		release dut.sys_top.fb_width; release dut.sys_top.fb_height; release dut.sys_top.fb_stride;
 		frames(3); dut.hps.fb_alt = 40'd0;
 		// settings the block refuses, CTRL 1: each black, not accepted, no framebuffer read (the region is BASE ..
-		// BASE + (HEIGHT + 1) x STRIDE + the line's fetch, 256 here: inside [0x9F80_0000, 0xC000_0000); this mode's
+		// BASE + (HEIGHT + 1) x STRIDE + the line's fetch, DE25_TB_BURST: inside [0x9F80_0000, 0xC000_0000); this mode's
 		// window, 32 lines for 8, is over three times the frame's height, so ascal reads line HEIGHT + 1)
 		wr(FB + 'h08, 32'd1);
 		refused("STRIDE below WIDTH x 4",              32'hA000_1000, 32'd0, 32'd16,   32'd8,    32'd0);
@@ -636,13 +640,13 @@ task automatic video_path;
 		refused("BASE 0x9E10_0000 (inside ascal's scratch)", 32'h9E10_0000, 32'd0, 32'd16, 32'd8, 32'd256);
 		refused("BASE 0xC000_0000 (above HPS DDR)",   32'hC000_0000, 32'd0, 32'd16,   32'd8,    32'd256);
 		refused("a frame straddling 0xC000_0000",      32'hBFFF_FF00, 32'd0, 32'd16,   32'd8,    32'd256);
-		refused("one step past the top (BASE 0xBFFF_F700)", 32'hBFFF_F700, 32'd0, 32'd16, 32'd8, 32'd256);
+		refused("one step past the top",              TOPB + 32'd256, 32'd0, 32'd16,   32'd8,    32'd256);
 		refused("WIDTH 1921",                         32'hA000_1000, 32'd0, 32'd1921, 32'd8,    32'd7936);
 		refused("HEIGHT 1081",                        32'hA000_1000, 32'd0, 32'd16,   32'd1081, 32'd256);
-		// a frame ending exactly at the top (BASE + 9 x 256 + 256 = 0xC000_0000): accepted, read, oob unmoved
+		// a frame ending exactly at the top (BASE + 9 x 256 + DE25_TB_BURST = 0xC000_0000): accepted, read, oob unmoved
 		rd(SH + 'h1C, d); o0 = d[15:0];
-		dut.hps.fb_alt = 40'h00_BFFF_F600;
-		wr(FB + 'h0C, 32'hBFFF_F600); wr(FB + 'h14, 32'd16); wr(FB + 'h18, 32'd8); wr(FB + 'h1C, 32'd256);
+		dut.hps.fb_alt = {8'd0, TOPB};
+		wr(FB + 'h0C, TOPB); wr(FB + 'h14, 32'd16); wr(FB + 'h18, 32'd8); wr(FB + 'h1C, 32'd256);
 		frames(2); v0 = n_vfb; frames(4);
 		rd(FB + 'h24, d); f0 = d[3];
 		rd(SH + 'h1C, d);

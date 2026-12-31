@@ -113,3 +113,5 @@ rate_guard_blind|r50|sys/de25/sys_top_de25.sv|s@guard_own <= |own_br;@guard_own 
 rate_pix_not_held|r50|sys/de25/de25_rate_shell.sv|s@^assign pix_hold = guard_hold | own;@assign pix_hold = guard_hold;@
 uart_line_wrong|u50|sys/de25/sys_top_de25.sv|s@{41'd0, uart_irq, 22'd0}@{42'd0, uart_irq, 21'd0}@
 uart_page_unrouted|u50|sys/de25/sys_top_de25.sv|s@uart_rsel ? uart_rdata : win_rdata@win_rdata@
+fb_long_burst_ignored|l50|sys/de25/sys_top_de25.sv|s@^`elsif MISTER_DE25_FB_LONG_BURST@`elsif MISTER_DE25_NOT_SET@
+fb_bound_short_burst|l50|sys/de25/sys_top_de25.sv|s@\.BURST(ASCAL_BURST)) fb_scan@.BURST(256)) fb_scan@

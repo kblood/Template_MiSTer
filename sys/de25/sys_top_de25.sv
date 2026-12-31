@@ -86,6 +86,8 @@ module sys_top_de25
 	parameter [20:0] INIT_HOLD = 21'd1999999,  // clk_lw cycles of core reset after the release, less one
 `ifdef MENU_CORE
 	parameter        ASCAL_BURST = 2048       // ascal's N_BURST, as upstream's text sets it (DESIGN.md 2.5)
+`elsif MISTER_DE25_FB_LONG_BURST
+	parameter        ASCAL_BURST = 2048       // for a 1920x1080 host framebuffer (docs/DE25.md)
 `else
 	parameter        ASCAL_BURST = 256
 `endif

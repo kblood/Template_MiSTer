@@ -18,6 +18,7 @@
 #         ADV7513 on the I2C pins that ACKs and records the table
 #   v100  v50 at 100 MHz, and DDRAM_CLK running (clk_sys; DE25_TB_RAMCLK) so DDR_STAT shows ram1's port open and
 #         an out-of-window DDRAM read moves oob; no ADV7513 (the walk NACKs)
+#   l50   v50 with MISTER_DE25_FB_LONG_BURST: N_BURST 2048, ascal's netlist, the framebuffer's reads and its bound
 #   vl100 v100 with MISTER_DE25_DDRAM_LL (ddr_ll and de25_axi_join on the F2SDRAM port); by name only
 #   o50   v50 with the OCRAM floor and OSD tier (MISTER_OCRAM, MISTER_OCRAM_OSD): GPI[26], f2h_irq[12:11], and a
 #         mailbox hello through de25_f2h_ocram to the bench's OCRAM model, then RUN dropped and the stop proof (top_tb 12)
@@ -33,7 +34,7 @@
 #         tiers, with MISTER_DE25_UP (pll_up and emu's two ports), with MISTER_DUAL_SDRAM, with the clock-rate block, with the disk
 #         lane, with every lane at once (lanes), and lint only (no top_tb run has them), each on
 #         the video macro: MISTER_DE25_DDRAM2 alone, with _CPU, with _FB (de25_lp4b and its parts on
-#         tb/de25/lp4b_emif_stub.sv), MISTER_DE25_LP4B_PROBE, MISTER_FB, MISTER_DE25_FULL_HRES: any %Error, and any
+#         tb/de25/lp4b_emif_stub.sv), MISTER_DE25_LP4B_PROBE, MISTER_FB, MISTER_DE25_FB_LONG_BURST, MISTER_DE25_FULL_HRES: any %Error, and any
 #         implicit net (%Warning-IMPLICIT), in any file is a FAILURE; so is an Icarus implicit-net warning
 #   legacy  compile only: Icarus elaborates video_mixer (GAMMA and HALF_DEPTH 0 and 1: gamma_corr, scandoubler,
 #         Hq2x), video_freak and video_freezer with MISTER_DE25, the DE25 branches no Quartus build has elaborated;
@@ -51,25 +52,28 @@
 # usage: tb/de25/top.sh [F|S|SF]
 # env:   DE25_TB_OUT    logs and build products (default tb/out/de25), relative to the repository or absolute; a
 #                       directory outside the repository is mounted into the container as itself
-#        DE25_TB_RUNS   which top_tb runs (default: x50 x100 z50 i50 u50 v50 r50 v100 o50 d50 o100). It selects top_tb runs
+#        DE25_TB_RUNS   which top_tb runs (default: x50 x100 z50 i50 u50 v50 l50 r50 v100 o50 d50 o100). It selects top_tb runs
 #                       only: the hdmi, same16754, lint and legacy steps still run, and need iverilog and verilator
 #        DE25_TB_MUT    arm F: only the mutants whose name matches this extended regular expression
 #        DE25_TB_SEED   the seed of the bench HPS's random waits (+bfm_seed, default 1)
 #        DE25_TB_DEFS   more macros for every build, e.g. "-DMISTER_DUAL_SDRAM=1 -DDE25_SDRAM2_PINS=1"
 #        DE25_TB_IMAGE  an image with Icarus Verilog >= 12 and verilator, when the host has none (docker run)
 # The video arms need sys/ascal.vhd as Verilog: GHDL (>= 4, on the host, outside the image) synthesises it to
-# $O/ascal_nl.v with the build's generics; without GHDL and without that file the arms are DID NOT RUN (exit 2).
+# $O/ascal_nl.v with the build's generics ($O/ascal_nl2048.v for l50); without GHDL and without that file the arms are DID NOT RUN (exit 2).
 set -eu
 cd "$(dirname "$0")/../.."
 O=${DE25_TB_OUT:-tb/out/de25}
 ARM=${1:-}
 mkdir -p "$O"
-if [ -z "${DE25_TB_INNER:-}" ] && command -v ghdl >/dev/null && { [ ! -f "$O/ascal_nl.v" ] || [ sys/ascal.vhd -nt "$O/ascal_nl.v" ]; }; then
-	# RAMBASE 0x1E000000, RAMSIZE 0x00800000, N_BURST 256, OHRES 2048 (sys_top_de25 default), N_DW 128, N_AW 28, FRAC 8, PALETTE2 false
+for b in 256 2048; do
+nl=$O/ascal_nl.v; [ $b = 256 ] || nl=$O/ascal_nl$b.v
+if [ -z "${DE25_TB_INNER:-}" ] && command -v ghdl >/dev/null && { [ ! -f "$nl" ] || [ sys/ascal.vhd -nt "$nl" ]; }; then
+	# RAMBASE 0x1E000000, RAMSIZE 0x00800000, N_BURST 256 (l50: 2048), OHRES 2048 (sys_top_de25 default), N_DW 128, N_AW 28, FRAC 8, PALETTE2 false
 	ghdl --synth --std=08 -frelaxed -Wno-hide --out=verilog -gRAMBASE=00011110000000000000000000000000 \
-		-gRAMSIZE=00000000100000000000000000000000 -gN_BURST=256 -gOHRES=2048 -gN_AW=28 -gN_DW=128 -gFRAC=8 -gPALETTE2=false \
-		sys/ascal.vhd -e ascal > "$O/ascal_nl.v.tmp" 2> "$O/ascal_nl.err" && mv "$O/ascal_nl.v.tmp" "$O/ascal_nl.v"
+		-gRAMSIZE=00000000100000000000000000000000 -gN_BURST=$b -gOHRES=2048 -gN_AW=28 -gN_DW=128 -gFRAC=8 -gPALETTE2=false \
+		sys/ascal.vhd -e ascal > "$nl.tmp" 2> "$O/ascal_nl.err" && mv "$nl.tmp" "$nl"
 fi
+done
 
 if [ -z "${DE25_TB_INNER:-}" ] && ! iverilog -V 2>/dev/null | grep -q 'version 1[2-9]'; then
 	[ -n "${DE25_TB_IMAGE:-}" ] || { echo "tb/de25/top.sh: needs Icarus Verilog >= 12, or DE25_TB_IMAGE" >&2; exit 2; }
@@ -247,9 +251,12 @@ open(dst, 'w').write(out)
 PYEOF
 [ -f "$O/ascal_nl.v" ] || { echo "tb/de25/top.sh: DID NOT RUN: no $O/ascal_nl.v (GHDL on the host makes it)" >&2; exit 2; }
 # the netlist under the name ascal_nl, and an `ascal` taking sys_top_de25's generics, checking them against it
-python3 -I - "$O/ascal_nl.v" "$O/ascal_wrap.sv" <<'PYEOF'
+for b in 256 2048; do
+nl=$O/ascal_nl.v; wr=$O/ascal_wrap.sv; [ $b = 256 ] || { nl=$O/ascal_nl$b.v; wr=$O/ascal_wrap$b.sv; }
+[ -f "$nl" ] || continue   # l50 then does not compile, and fails
+python3 -I - "$nl" "$wr" $b <<'PYEOF'
 import re, sys
-nl, wrap = sys.argv[1:3]
+nl, wrap, nb = sys.argv[1:4]
 s = open(nl).read()
 if re.search(r'^module ascal\b', s, re.M):
     # every register and memory of the netlist starts at 0, as the device's registers and M20K blocks power up and
@@ -271,7 +278,7 @@ w = ['// generated by tb/de25/top.sh from %s' % nl, '`timescale 1ns/1ps',
      '  DOWNSCALE = "", FRAC = 0, N_BURST = 0, N_DW = 0, N_AW = 0, OHRES = 2304) (']
 w.append(',\n'.join('  %s wire %s %s' % (d, r, n) for d, r, n in ports))
 w.append(');')
-w.append('initial if (RAMBASE != 32\'h1E000000 || RAMSIZE != 32\'h00800000 || N_BURST != 256 || N_DW != 128 || N_AW != 28 || OHRES != 2048 ||')
+w.append('initial if (RAMBASE != 32\'h1E000000 || RAMSIZE != 32\'h00800000 || N_BURST != %s || N_DW != 128 || N_AW != 28 || OHRES != 2048 ||' % nb)
 w.append('  FRAC != 8) $display("FAIL ascal: sys_top_de25 generics differ from the netlist\'s (%h %h %0d %0d %0d %0d %0d)",')
 w.append('  RAMBASE, RAMSIZE, N_BURST, N_DW, N_AW, FRAC, OHRES);')
 # every input reaches the netlist with X read as 0: in the XSTART arms reset_na (~reset_req) and the core's
@@ -286,6 +293,8 @@ w.append('ascal_nl nl(%s);' % ', '.join('.%s(%s%s)' % (n, 'x0_' if d == 'input' 
 w.append('endmodule')
 open(wrap, 'w').write('\n'.join(w) + '\n')
 PYEOF
+done
+L50SRC=$(echo "$VSRC" | sed 's/ascal_wrap\.sv/ascal_wrap2048.sv/;s/ascal_nl\.v/ascal_nl2048.v/')
 
 run() {   # root name half_ps extra-defines [quiet]: 0 when the run passes, 1 when it ran and failed, 3 when it
 	# does not compile or elaborate (an implicit net included). Root "." writes to $O, a mutant's tree to its own out/
@@ -319,6 +328,7 @@ arg() {   # the run of a name: half_ps defines
 		z50) echo "10000 -DDE25_TB_XSTART -DDE25_TB_RS0";;
 		i50) echo "10000";;
 		v50) echo "10000 -DDE25_TB_XSTART -DDDR_TB_XSTART $VIDEO";;
+		l50) echo "10000 -DDE25_TB_XSTART -DDDR_TB_XSTART $VIDEO -DMISTER_DE25_FB_LONG_BURST=1 -DDE25_TB_BURST=2048";;
 		v100) echo "5000 -DDE25_TB_XSTART -DDDR_TB_XSTART -DDE25_TB_RAMCLK $VIDEO";;
 		r50) echo "10000 -DDE25_TB_XSTART -DDDR_TB_XSTART $VIDEO -DMISTER_DE25_RATES=1 -DMISTER_DE25_RATES_BENCH=1";;
 		d50) echo "10000 -DDE25_TB_XSTART -DDDR_TB_XSTART $VIDEO $OCRAM $DISK";;
@@ -388,7 +398,7 @@ if [ "$ARM" = F ]; then
 		set -- "$1" "$2" "${3:-}" $(arg "$2")
 		[ $# -ge 4 ] || { echo "FAIL F: no run $2" >&2; return 3; }
 		r=$1 rn=$2 qt=$3 hp=$4; shift 4
-		XSRC=; case $rn in v*) XSRC=$VSRC;; r*) XSRC="$VSRC sys/de25/de25_rate_shell.sv";; o*) XSRC="$VSRC $OSRC";; d*) XSRC="$VSRC $OSRC $DSRC";; esac
+		XSRC=; case $rn in v*) XSRC=$VSRC;; l*) XSRC=$L50SRC;; r*) XSRC="$VSRC sys/de25/de25_rate_shell.sv";; o*) XSRC="$VSRC $OSRC";; d*) XSRC="$VSRC $OSRC $DSRC";; esac
 		rc=0; run "$r" "$rn" "$hp" "$*" "$qt" || rc=$?
 		return $rc
 	}
@@ -457,10 +467,10 @@ if [ "$ARM" = F ]; then
 	exit 0
 fi
 
-for rn in ${DE25_TB_RUNS:-x50 x100 z50 i50 u50 v50 r50 v100 o50 d50 o100}; do
+for rn in ${DE25_TB_RUNS:-x50 x100 z50 i50 u50 v50 l50 r50 v100 o50 d50 o100}; do
 	set -- $(arg "$rn")
 	hp=$1; shift
-	XSRC=; case $rn in v*) XSRC=$VSRC;; r*) XSRC="$VSRC sys/de25/de25_rate_shell.sv";; o*) XSRC="$VSRC $OSRC";; d*) XSRC="$VSRC $OSRC $DSRC";; esac
+	XSRC=; case $rn in v*) XSRC=$VSRC;; l*) XSRC=$L50SRC;; r*) XSRC="$VSRC sys/de25/de25_rate_shell.sv";; o*) XSRC="$VSRC $OSRC";; d*) XSRC="$VSRC $OSRC $DSRC";; esac
 	run . "$rn" "$hp" "$*" || fail=1
 done
 DE25_TB_INNER=1 sh tb/de25/hdmi.sh || fail=1
@@ -468,7 +478,7 @@ DE25_TB_INNER=1 sh tb/de25/same16754.sh || fail=1
 
 if command -v verilator >/dev/null; then
 	vsl=$(echo "$VSRC" | sed "s|$O/osd_tb.v|sys/osd.v|")
-	for v in plain uart video rates ocram disk diskonly lanes up dual ddram2 ddram2cpu ddram2fb ddrll ddrllfb ddrllfast lp4bprobe fb fullhres; do
+	for v in plain uart video rates ocram disk diskonly lanes up dual ddram2 ddram2cpu ddram2fb ddrll ddrllfb ddrllfast lp4bprobe fb fblong fullhres; do
 		case $v in
 			plain) vd=; vs=;;
 			uart) vd=-DMISTER_DE25_UART=1; vs=sys/de25/de25_uart.sv;;
@@ -491,6 +501,7 @@ if command -v verilator >/dev/null; then
 			lp4bprobe) vd="$VIDEO -DMISTER_DE25_LP4B_PROBE=1"
 			           vs="$vsl sys/de25/de25_lp4b_probe.sv sys/de25/de25_h2f_ram.sv tb/de25/lp4b_emif_stub.sv";;
 			fb) vd="$VIDEO -DMISTER_FB=1"; vs=$vsl;;
+			fblong) vd="$VIDEO -DMISTER_DE25_FB_LONG_BURST=1"; vs=$vsl;;
 			fullhres) vd="$VIDEO -DMISTER_DE25_FULL_HRES=1"; vs=$vsl;;
 		esac
 		# shellcheck disable=SC2086
