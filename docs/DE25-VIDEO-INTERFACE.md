@@ -201,6 +201,11 @@ window on both sides. With the worst setup and the worst hold of those fits take
 | 27 | 216 / 4 / 100 | −0.010 / +30.632 | +0.129 / +30.493 |
 | any setting the sequencer takes | 238,083 settings | −0.010 / +0.235 | +0.116 / +0.114 |
 
+Two things to know about these figures. The 1.8 ns setup and 1.3 ns hold behind them are another project's reading of the ADV7513's data
+sheet, not checked against the sheet. And the spread is clock routing alone: register, pad and data path are the same in every
+fit, the two clocks' wires are not. Later fits at 5555 ps went down to +0.252 ns hold at 148.5 MHz (0.077 less than in the table), so at
+5681 ps +0.126 is left there, and about +0.037 for the worst setting the sequencer takes (COMPUTED).
+
 A fourth step would leave +0.088 ns of hold at the worst setting, so three is the middle.
 
 ## 5. vsync_adjust=2
