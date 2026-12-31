@@ -55,6 +55,7 @@
 #                       only: the hdmi, same16754, lint and legacy steps still run, and need iverilog and verilator
 #        DE25_TB_MUT    arm F: only the mutants whose name matches this extended regular expression
 #        DE25_TB_SEED   the seed of the bench HPS's random waits (+bfm_seed, default 1)
+#        DE25_TB_DEFS   more macros for every build, e.g. "-DMISTER_DUAL_SDRAM=1 -DDE25_SDRAM2_PINS=1"
 #        DE25_TB_IMAGE  an image with Icarus Verilog >= 12 and verilator, when the host has none (docker run)
 # The video arms need sys/ascal.vhd as Verilog: GHDL (>= 4, on the host, outside the image) synthesises it to
 # $O/ascal_nl.v with the build's generics; without GHDL and without that file the arms are DID NOT RUN (exit 2).
@@ -77,7 +78,7 @@ if [ -z "${DE25_TB_INNER:-}" ] && ! iverilog -V 2>/dev/null | grep -q 'version 1
 	case $OA in "$PWD") V=""; OI=/w;; "$PWD"/*) V=""; OI=/w/${OA#"$PWD"/};; *) V="-v $OA:$OA"; OI=$OA;; esac
 	# shellcheck disable=SC2086
 	exec docker run --rm -u "$(id -u):$(id -g)" $V -e DE25_TB_INNER=1 -e DE25_TB_OUT="$OI" -e DE25_TB_JOBS="${DE25_TB_JOBS:-4}" \
-		-e DE25_TB_RUNS="${DE25_TB_RUNS:-}" -e DE25_TB_SEED="${DE25_TB_SEED:-}" -e DE25_TB_CASES="${DE25_TB_CASES:-}" -e DE25_TB_MUT="${DE25_TB_MUT:-}" -v "$PWD:/w" -w /w "$DE25_TB_IMAGE" sh tb/de25/top.sh $ARM
+		-e DE25_TB_RUNS="${DE25_TB_RUNS:-}" -e DE25_TB_SEED="${DE25_TB_SEED:-}" -e DE25_TB_CASES="${DE25_TB_CASES:-}" -e DE25_TB_MUT="${DE25_TB_MUT:-}" -e DE25_TB_DEFS="${DE25_TB_DEFS:-}" -v "$PWD:/w" -w /w "$DE25_TB_IMAGE" sh tb/de25/top.sh $ARM
 fi
 
 for f in hps_lw_bridge_a5.sv axi4_answer_all.sv lw_gp.sv de25_save_dirty.sv de25_map.vh de25_rst_sync.sv de25_fb_regs.sv; do
@@ -211,7 +212,7 @@ SRC="tb/de25/top_tb.sv tb/de25/hps_subsys_bfm.sv tb/de25/de25_stubs.sv de25/de25
 # HDMI_TX_CLK's phase as de25/ip/make-ip.sh makes pll_pix: the stub delays its outclk_1 by it, the v arms expect it
 TXPS=$(sed -n 's/^PIX_TX_PS=\([0-9][0-9]*\)$/\1/p' de25/ip/make-ip.sh)
 [ "$(echo "$TXPS" | wc -w)" = 1 ] || { echo "tb/de25/top.sh: no single PIX_TX_PS in de25/ip/make-ip.sh" >&2; exit 2; }
-DEFS="-DMISTER_DE25=1 -DMISTER_LW=1 -DMISTER_LW_PAD=1 -DMISTER_LW_EVT=1 -DDE25_PIX_TX_PS=$TXPS"
+DEFS="-DMISTER_DE25=1 -DMISTER_LW=1 -DMISTER_LW_PAD=1 -DMISTER_LW_EVT=1 -DDE25_PIX_TX_PS=$TXPS ${DE25_TB_DEFS:-}"
 VIDEO="-DMISTER_DE25_VIDEO=1 -DMISTER_DE25_SI5332=1"
 # the OCRAM arms: the mailbox floor and its OSD tier (o50), and every tier the Template's hps_io takes beside the LW
 # PAD and EVT blocks (o100: SECTOR on slot 2, the mount slots, the download player with UIO); a short poll period
@@ -473,12 +474,12 @@ if command -v verilator >/dev/null; then
 			uart) vd=-DMISTER_DE25_UART=1; vs=sys/de25/de25_uart.sv;;
 			video) vd=$VIDEO; vs=$vsl;;
 			up) vd="$VIDEO -DMISTER_DE25_UP=1"; vs=$vsl;;
-			dual) vd="$VIDEO -DMISTER_DUAL_SDRAM=1"; vs=$vsl;;
+			dual) vd="$VIDEO -DMISTER_DUAL_SDRAM=1 -DDE25_SDRAM2_PINS=1"; vs=$vsl;;
 			rates) vd="$VIDEO -DMISTER_DE25_RATES=1"; vs="$vsl sys/de25/de25_rate_shell.sv";;
 			ocram) vd="$VIDEO $OCRAM_ALL"; vs="$vsl $OSRC";;
 			disk) vd="$VIDEO $OCRAM $DISK"; vs="$vsl $OSRC $DSRC";;
 			diskonly) vd="$VIDEO $OCRAM $DISK -DMISTER_DISABLE_SPI_BLK=1"; vs="$vsl $OSRC $DSRC";;
-			lanes) vd="$VIDEO $OCRAM $DISK -DMISTER_DE25_UART=1 -DMISTER_DE25_RATES=1 -DMISTER_DUAL_SDRAM=1 -DMISTER_DE25_DDRAM2=1"
+			lanes) vd="$VIDEO $OCRAM $DISK -DMISTER_DE25_UART=1 -DMISTER_DE25_RATES=1 -DMISTER_DUAL_SDRAM=1 -DDE25_SDRAM2_PINS=1 -DMISTER_DE25_DDRAM2=1"
 				vs="$vsl $OSRC $DSRC $LSRC sys/de25/de25_uart.sv sys/de25/de25_rate_shell.sv";;
 			ddram2) vd="$VIDEO -DMISTER_DE25_DDRAM2=1"; vs="$vsl $LSRC";;
 			ddram2cpu) vd="$VIDEO -DMISTER_DE25_DDRAM2=1 -DMISTER_DE25_DDRAM2_CPU=1"; vs="$vsl $LSRC";;

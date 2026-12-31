@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # MiSTer's SDRAM module on the GPIO 1 header (JP2) as the second SDRAM bus (MISTER_DUAL_SDRAM; docs/DE25.md, "A second
 # SDRAM bus"). A dual-SDRAM qsf sources this after de25_pins.tcl and sets the macro itself (lint-a5.sh (G) checks both).
+# sys_top_de25 stops a build that has this script and not the macro, or the macro and not the script.
+set_global_assignment -name VERILOG_MACRO "DE25_SDRAM2_PINS=1"
 # Header pin n carries what sys/sys.tcl puts on the DE10-Nano's GPIO 0 pin n (FPGA pins: manual table 3-12).
 set_location_assignment PIN_BV14 -to SDRAM2_DQ[0]
 set_location_assignment PIN_CG26 -to SDRAM2_DQ[1]

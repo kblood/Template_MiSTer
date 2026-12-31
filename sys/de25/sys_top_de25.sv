@@ -328,6 +328,14 @@ de25_needs_MISTER_LW de25_lw_guard();
 de25_OCRAM_needs_MISTER_DE25_VIDEO de25_ocram_guard();
 `endif
 `endif
+// The module's bus without its pin script, or the script without the bus (the script sets DE25_SDRAM2_PINS; docs/DE25.md).
+`ifdef MISTER_DUAL_SDRAM
+`ifndef DE25_SDRAM2_PINS
+de25_DUAL_SDRAM_needs_de25_sdram2_pins_tcl de25_sdram2_guard();
+`endif
+`elsif DE25_SDRAM2_PINS
+de25_sdram2_pins_tcl_needs_MISTER_DUAL_SDRAM de25_sdram2_guard();
+`endif
 
 // The link front's local macros, as sys_top.v derives them; undefined at the end of this file.
 // DE25_LANE_LINK: lw_link is the link front, its player the LW lane (MISTER_LW_LANE) or the OCRAM download player

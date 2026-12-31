@@ -30,7 +30,7 @@ too (the directory then reads `0xDEADBEEF` and a store is answered and dropped);
 | `de25/de25.qip` | the framework: `de25_top.sv`, `sys/de25/*`, the shared `sys/` files this build reads, the SDCs |
 | `de25/files_de25.qip` | the core's files (the Template's, with `de25/rtl/pll.sv` for its Cyclone V PLL) |
 | `de25/de25_top.sv` | the board top: pins, Altera's `hps_subsys`, the clock gates and resets, `sys_top_de25` |
-| `sys/de25/sys_top_de25.sv` | the DE25's `sys_top`: the link front, `hps_io`'s `HPS_BUS`, the video chain, `ddr_axi4`, the PLLs, the guards (`de25_needs_MISTER_LW`, `de25_OCRAM_needs_MISTER_DE25_VIDEO`), `SDRAM2_EN` and the module's pins (`MISTER_DUAL_SDRAM`) |
+| `sys/de25/sys_top_de25.sv` | the DE25's `sys_top`: the link front, `hps_io`'s `HPS_BUS`, the video chain, `ddr_axi4`, the PLLs, the guards (`de25_needs_MISTER_LW`, `de25_OCRAM_needs_MISTER_DE25_VIDEO`, `de25_DUAL_SDRAM_needs_de25_sdram2_pins_tcl` and its reverse), `SDRAM2_EN` and the module's pins (`MISTER_DUAL_SDRAM`) |
 | `sys/de25/hps_lw_bridge_a5.sv`, `sys/de25/axi4_answer_all.sv` | the LW firewall (fixed-cycle answer to every LW access) and the `hps2fpga` answer-all |
 | `sys/de25/lw_gp.sv` | the register pair (GPO/GPI), the shell page, TICKS, the 16-deep GPO queue |
 | `sys/de25/de25_save_dirty.sv` | SAVE_STAT (LW `0x1_0024`): `hps_io`'s `save_idle` on `HPS_BUS[383]` made a sticky CHANGED and a KNOWN on `clk_br`; `de25_save_wr` for a save memory on another clock (docs/DE25.md, "Telling the host that a save has changed") |
@@ -46,7 +46,7 @@ too (the directory then reads `0xDEADBEEF` and a store is answered and dropped);
 | `de25/de25_banks.txt` | each of those pins' bank and VCCIO and the baseline's signal there (the baseline's .pin; HDMI: ours) |
 | `de25/de25.sdc`, `de25/de25_lw.sdc` | clocks and the shell's constraints; the crossings' bounds are `sys/lw_bridge.sdc`'s |
 | `de25/ip/make-ip.sh`, `de25/ip/inputs-stamp.sh` | writes the shell's IP variants with `ip-deploy` (the clock gate, the IOPLLs); the script is their source. It validates every input first (REF_MHZ 50 only; each frequency token `^[0-9]+(\.[0-9]+)?$` with an optional `@<digits>ps`; `core_up` and `vid_casc` one line each, C 1..510, within an IOPLL's limits; `core_casc`, `core_mhz` with `core_up`, `vid_casc` with `core_up` or `vid_mhz`, `vid_alt_mhz` without `vid_mhz` or `vid_casc`, and `vid_alt2_mhz` without `vid_alt_mhz` refused), removes optional IP whose input is absent, and writes `de25/ip/inputs.sha256` last, as `.pending` until `quartus_ipgenerate` succeeds; build.sh's compile refuses a missing or different stamp |
-| `sys/de25/de25_sdram_clk.sv` | the core's `SDRAM_CLK`: a PLL output (its phase from `de25/core_mhz`'s `F@Pps`) to the pin, in place of `altddio_out` |
+| `sys/de25/de25_sdram_clk.sv` | the core's `SDRAM_CLK`: a PLL output (its phase from `de25/core_mhz`'s `F@Pps`) to the pin, in place of `altddio_out`; with `MISTER_DUAL_SDRAM` also `de25_sdram2_clk`, the module's clock from a DDR register in the pin |
 | `de25/rtl/ram_a5.{vhd,sv}` | Agilex 5 drop-ins for MiSTer's `spram`, `spram_sz`, `dpram`, `dpram_dif`, `dpram_difclk` (M20K, same names and ports) |
 | `de25/tools/{quartus-run.sh,udev-stub.c,quartus-image.sh,quartus-26.3.0.114.sha1}` | the pinned Quartus container's runner, its libudev stub, its image recipe and the installers' checksums |
 | `sys/de25/de25_fb_scan.sv` | the scan-out block's words to `ascal`'s framebuffer nets at a frame boundary; STATUS's inputs |

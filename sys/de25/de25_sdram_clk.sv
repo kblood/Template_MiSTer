@@ -35,7 +35,8 @@ assign SDRAM_CLK = clk;
 
 endmodule
 
-// SDRAM2_CLK (MISTER_DUAL_SDRAM): `clk`, the controller's, inverted by a DDR register in the pin beside the data's, so that
+`ifdef MISTER_DUAL_SDRAM
+// SDRAM2_CLK: `clk`, the controller's, inverted by a DDR register in the pin beside the data's, so that
 // both leave from one clock tree. `pin_oe` releases the controller's other pins too (docs/DE25.md, "A second SDRAM bus")
 module de25_sdram2_clk
 (
@@ -68,6 +69,7 @@ reg lo = 1'b0, hi = 1'b0;
 always @(posedge clk) if (ena) begin lo <= datainlo; hi <= datainhi; end
 assign dataout = clk ? lo : hi;
 endmodule
+`endif
 `endif
 
 `default_nettype wire

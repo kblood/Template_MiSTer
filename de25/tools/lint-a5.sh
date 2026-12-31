@@ -114,7 +114,9 @@ def kind(f):
     return 'core'
 
 # the build's macros: the qsf's VERILOG_MACROs (QMACROS), then each file's `define and `undef in file-list order
-QMACROS = frozenset(qfiles.macros(QF))
+S2 = 'de25/de25_sdram2_pins.tcl'                 # the second SDRAM bus's pin script sets a macro of its own
+S2_Q = qfiles.parse(os.path.join(root, S2), root) if any(e.kind == 'SOURCE_TCL_SCRIPT_FILE' and e.value == S2 for e in QF) else []
+QMACROS = frozenset(qfiles.macros(QF) | qfiles.macros(S2_Q))
 DEFS = set(QMACROS)
 def preprocess(src): return qfiles.preprocess(src, DEFS)
 
@@ -340,7 +342,6 @@ if not any(re.fullmatch(r'set_global_assignment\s+-name\s+SOURCE_TCL_SCRIPT_FILE
 bh = os.path.join(root, 'de25/baseline_hps.tcl')
 tcl = open(bh).read().splitlines() if os.path.exists(bh) else None
 # the pin scripts: de25_pins.tcl, and the second SDRAM bus's where the qsf sources it
-S2 = 'de25/de25_sdram2_pins.tcl'
 S2SRC = r'set_global_assignment\s+-name\s+SOURCE_TCL_SCRIPT_FILE\s+de25/de25_sdram2_pins\.tcl'
 s2_n = sum(1 for l in no_comment(qsf) if re.fullmatch(S2SRC, l))
 PIN_TCL = ['de25/de25_pins.tcl'] + ([S2] if s2_n else [])
@@ -549,6 +550,7 @@ if len(set(s2)) != 1:
 elif s2[0]:
     regs = [l for l in pin_tcl if re.match(r'set_instance_assignment\s+-name\s+FAST_(OUTPUT|INPUT|OUTPUT_ENABLE)_REGISTER\s+ON\s+-to\s+SDRAM2_', l)]
     if len(regs) != 3: err('(G) %s: %d of the 3 I/O register assignments on SDRAM2_*' % (S2, len(regs)))
+    if 'DE25_SDRAM2_PINS' not in qfiles.macros(S2_Q): err('(G) %s does not set DE25_SDRAM2_PINS: sys_top_de25 stops the build' % S2)
     print('lint-a5: (G) the second SDRAM bus on JP2: macro, pins, I/O registers and constraints')
 
 # ---- (T) HDMI_TX_CLK's phase: pll_pix outclk1 PIX_TX_PS after clk_hdmi, inside route A's window (make-ip.sh)

@@ -3,6 +3,7 @@
 # The second SDRAM bus (MISTER_DUAL_SDRAM; docs/DE25.md, "A second SDRAM bus"):
 #   S  sdram2_tb.sv: every pin of the module's bus Z while SDRAM2_EN is 0, the core's while it is 1; the switch; LED[7]
 #   F  the same with planted faults, each of which must be seen
+#   G  the shell's guard: the macro without the pin script's DE25_SDRAM2_PINS stops the build by name, and the reverse
 #   C  the static rules: lint-a5.sh (G) and port-check.py (g) pass a dual build of the Template and refuse one without its
 #      pin script, without its constraints, without the macro, or with a core that never reads SDRAM2_EN
 # usage: tb/de25/sdram2.sh   (Icarus Verilog >= 12 and python3)
@@ -12,8 +13,8 @@ cd "$(dirname "$0")/../.."
 O=${DE25_TB_OUT:-tb/out/de25}/sdram2
 rm -rf "$O"; mkdir -p "$O"; O=$(cd "$O" && pwd)
 fail=0
-sim() {   # NAME TOPFILE
-	iverilog -g2012 -DMISTER_DE25=1 -DMISTER_LW=1 -DMISTER_LW_PAD=1 -DMISTER_DUAL_SDRAM=1 -I. -Isys/de25 -Isys -s sdram2_tb \
+sim() {   # NAME TOPFILE [MACROS]
+	iverilog -g2012 -DMISTER_DE25=1 -DMISTER_LW=1 -DMISTER_LW_PAD=1 ${3--DMISTER_DUAL_SDRAM=1 -DDE25_SDRAM2_PINS=1} -I. -Isys/de25 -Isys -s sdram2_tb \
 		-o "$O/$1.vvp" "$2" tb/de25/sdram2_tb.sv tb/de25/de25_stubs.sv sys/de25/de25_rst_sync.sv sys/de25/de25_fb_regs.sv sys/de25/de25_sdram_clk.sv \
 		sys/de25/hps_lw_bridge_a5.sv sys/de25/axi4_answer_all.sv sys/de25/lw_gp.sv sys/de25/de25_save_dirty.sv sys/de25/de25_osd_status.sv sys/lw_cdc.sv sys/lw_sys_window.sv \
 		sys/lw_pad.sv > "$O/$1.err" 2>&1 || { grep -v sorry "$O/$1.err" | head -20; echo "FAIL $1 does not compile"; return 1; }
@@ -36,6 +37,14 @@ fault crossed_ras   's/\.SDRAM2_nRAS(SDRAM2_nRAS)/.SDRAM2_nRAS(SDRAM2_nWE)/;s/\.
 fault no_blink      's/assign sdr2_blink = .*/assign sdr2_blink = 1'"'"'b0;/'
 fault no_reset      's/^\t\tsdr2_sw <= 3.d0; sdr2_por.*/\t\tsdr2_cnt <= 25'"'"'d0;/'
 
+guard() {   # NAME MACRO MODULE
+	if sim "$1" "$T" "$2" > /dev/null; then echo "FAIL guard $1: it compiles"; fail=1
+	elif grep -q "Unknown module type: $3" "$O/$1.err"; then echo "PASS guard $1: $3"
+	else echo "FAIL guard $1: no $3 in $O/$1.err"; fail=1; fi
+}
+guard no_script -DMISTER_DUAL_SDRAM=1 de25_DUAL_SDRAM_needs_de25_sdram2_pins_tcl
+guard no_macro -DDE25_SDRAM2_PINS=1 de25_sdram2_pins_tcl_needs_MISTER_DUAL_SDRAM
+
 # C: a dual Template in a scratch copy of the tree
 rule() {   # NAME WANT(pass|fail) TEXT TOOL...: runs in the copy
 	n=$1 w=$2 t=$3; shift 3
@@ -46,11 +55,9 @@ rule() {   # NAME WANT(pass|fail) TEXT TOOL...: runs in the copy
 tree() {
 	rm -rf "$O/tree"; mkdir -p "$O/tree"
 	cp -r Template.sv Template.sdc Template_DE25.qsf Template_DE25.qpf Template.qsf files.qip rtl sys de25 "$O/tree/"
-	cat >> "$O/tree/Template_DE25.qsf" <<'EOF'
-set_global_assignment -name VERILOG_MACRO "MISTER_DUAL_SDRAM=1"
-set_global_assignment -name SOURCE_TCL_SCRIPT_FILE de25/de25_sdram2_pins.tcl
-set_global_assignment -name SDC_FILE de25/de25_sdram2.sdc
-EOF
+	# as docs/DE25.md says it: the qsf's three lines uncommented
+	sed -i -E '/MISTER_DUAL_SDRAM=1|de25_sdram2(_pins\.tcl|\.sdc)$/s/^#set/set/' "$O/tree/Template_DE25.qsf"
+	[ "$(grep -cE '^set.*(DUAL_SDRAM|de25_sdram2)' "$O/tree/Template_DE25.qsf")" = 3 ] || { echo "FAIL Template_DE25.qsf's three lines"; fail=1; }
 	# the Template drives no SDRAM: a core that releases the bus as it must
 	sed -i '0,/^assign USER_OUT/s//assign SDRAM2_DQ = SDRAM2_EN ? 16'"'"'d0 : 16'"'"'hZZZZ;\nassign USER_OUT/' "$O/tree/Template.sv"
 }
@@ -62,6 +69,7 @@ sed -i '/de25_sdram2_pins/d' "$O/tree/Template_DE25.qsf"; rule lint_no_pins fail
 tree; sed -i '/de25_sdram2.sdc/d' "$O/tree/Template_DE25.qsf"; rule lint_no_sdc fail 'ERROR (G)' $LINT
 tree; sed -i '/MISTER_DUAL_SDRAM=1/d' "$O/tree/Template_DE25.qsf"; rule lint_no_macro fail 'ERROR (G)' $LINT
 tree; sed -i '/FAST_INPUT_REGISTER/d' "$O/tree/de25/de25_sdram2_pins.tcl"; rule lint_no_ioreg fail 'ERROR (G)' $LINT
+tree; sed -i '/DE25_SDRAM2_PINS/d' "$O/tree/de25/de25_sdram2_pins.tcl"; rule lint_no_marker fail 'does not set DE25_SDRAM2_PINS' $LINT
 tree; sed -i 's/PIN_CV11 /PIN_D8 /' "$O/tree/de25/de25_sdram2_pins.tcl"; rule lint_bad_pin fail 'ERROR (B)' $LINT
 tree; mv "$O/tree/Template_DE25.qsf" "$O/tree/Template_DS_DE25.qsf"; cp Template_DE25.qpf "$O/tree/Template_DS_DE25.qpf"; cp Template_DE25.qsf "$O/tree/"
 rule lint_single fail '' sh -c "$LINT | grep -F '(G) the second'"

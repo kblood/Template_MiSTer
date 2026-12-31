@@ -44,7 +44,7 @@ set_global_assignment -name VERILOG_MACRO "MISTER_DE25_VIDEO=1"
 set_global_assignment -name VERILOG_MACRO "MISTER_DE25_SI5332=1"
 # ascal builds with OHRES 2048 (the output is 1920 wide); uncomment for upstream's 2304 (a custom mode of 2049-2304 pixels without pr)
 #set_global_assignment -name VERILOG_MACRO "MISTER_DE25_FULL_HRES=1"
-# MISTER_DUAL_SDRAM (a MiSTer SDRAM module on JP2) is a revision of its own: docs/DE25.md. MISTER_OCRAM* (the OCRAM mailbox, docs/DE25.md) needs MISTER_DE25_VIDEO.
+# MISTER_DUAL_SDRAM (a MiSTer SDRAM module on JP2): the last lines of this file. MISTER_OCRAM* (the OCRAM mailbox, docs/DE25.md) needs MISTER_DE25_VIDEO.
 # The disk lane (docs/DE25-DISK.md, no released Main serves it): uncomment the pair. The Template then copies slot 0 to slot 1.
 #set_global_assignment -name VERILOG_MACRO "MISTER_OCRAM=1"
 #set_global_assignment -name VERILOG_MACRO "MISTER_OCRAM_DISK=1"
@@ -72,3 +72,8 @@ set_global_assignment -name VERILOG_INPUT_VERSION SYSTEMVERILOG_2005
 # the framework, then the core
 set_global_assignment -name QIP_FILE de25/de25.qip
 set_global_assignment -name QIP_FILE de25/files_de25.qip
+# A MiSTer SDRAM module on the GPIO 1 header (JP2) as the core's SDRAM2_*: uncomment all three, after the QIP_FILE lines and
+# before the core's own SDC, in a revision of its own (docs/DE25.md, "How to turn it on").
+#set_global_assignment -name VERILOG_MACRO "MISTER_DUAL_SDRAM=1"
+#set_global_assignment -name SOURCE_TCL_SCRIPT_FILE de25/de25_sdram2_pins.tcl
+#set_global_assignment -name SDC_FILE de25/de25_sdram2.sdc
